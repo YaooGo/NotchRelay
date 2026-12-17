@@ -1,0 +1,29 @@
+name: Feature Request
+description: Propose a new feature or enhancement for NotchRelay
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Area
+      options:
+        - Go Core CLI / Adapters
+        - macOS Dynamic Island UI
+        - Context Distiller / Handoff
+        - CI / Packaging / Docs
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Motivation
+      description: What workflow friction does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the expected CLI flags, JSON schema, or UI behavior.
+    validations:
+      required: true

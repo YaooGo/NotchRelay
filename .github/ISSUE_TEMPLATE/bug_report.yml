@@ -1,0 +1,40 @@
+name: Bug Report
+description: Report a bug in the Go CLI or macOS Notch Dynamic Island app
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Go Core CLI (core/)
+        - macOS Notch App (macos/)
+        - Both / Packaging
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `notchrelay ...` or launch `NotchRelay.app`
+        2. Hover/click ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: |
+        - OS: macOS 15.x / Linux
+        - Display: MacBook Pro with notch / External monitor
+        - NotchRelay version: v0.1.0
+        - Go / Swift version:
