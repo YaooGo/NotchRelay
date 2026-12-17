@@ -8,7 +8,10 @@ CONTENTS_DIR="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
 
-echo "==> Building Go core CLI (notchrelay)..."
+RAW_VERSION="${VERSION:-0.1.0}"
+BUNDLE_VERSION="${RAW_VERSION#v}"
+
+echo "==> Building Go core CLI (notchrelay ${BUNDLE_VERSION})..."
 mkdir -p "$DIST_DIR"
 (cd "$ROOT_DIR/core" && go build -o "$DIST_DIR/notchrelay" ./cmd/notchrelay)
 
@@ -24,7 +27,24 @@ cp "$SWIFT_BIN" "$MACOS_DIR/NotchRelay"
 cp "$DIST_DIR/notchrelay" "$RESOURCES_DIR/notchrelay"
 chmod +x "$MACOS_DIR/NotchRelay" "$RESOURCES_DIR/notchrelay"
 
-cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
+# Generate native macOS AppIcon.icns
+ICON_TMP="$(mktemp -d)"
+trap 'rm -rf "$ICON_TMP"' EXIT
+ICON_PNG="$ICON_TMP/icon_1024.png"
+ICONSET_DIR="$ICON_TMP/AppIcon.iconset"
+mkdir -p "$ICONSET_DIR"
+
+if swift "$ROOT_DIR/scripts/make-icon.swift" "$ICON_PNG" >/dev/null 2>&1; then
+  for sz in 16 32 128 256 512; do
+    sips -z "$sz" "$sz" "$ICON_PNG" --out "$ICONSET_DIR/icon_${sz}x${sz}.png" >/dev/null
+    sz2=$((sz * 2))
+    sips -z "$sz2" "$sz2" "$ICON_PNG" --out "$ICONSET_DIR/icon_${sz}x${sz}@2x.png" >/dev/null
+  done
+  iconutil -c icns "$ICONSET_DIR" -o "$RESOURCES_DIR/AppIcon.icns"
+  echo "==> Generated AppIcon.icns"
+fi
+
+cat > "$CONTENTS_DIR/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -33,6 +53,8 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
     <string>en</string>
     <key>CFBundleExecutable</key>
     <string>NotchRelay</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>io.github.yaoogo.NotchRelay</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -42,7 +64,7 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
+    <string>${BUNDLE_VERSION}</string>
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>LSMinimumSystemVersion</key>
@@ -55,5 +77,8 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
+if command -v codesign >/dev/null 2>&1; then
+  codesign --force --deep --sign - "$APP_DIR" >/dev/null 2>&1 || true
+fi
+
 echo "==> Built successfully: $APP_DIR"
-echo "    Launch with: open \"$APP_DIR\""

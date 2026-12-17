@@ -29,7 +29,19 @@ NotchRelay solves both problems locally, with **zero cloud telemetry** and **zer
 
 ## Quick Start
 
-### 1. Try the Go CLI (macOS & Linux)
+### 1. Install macOS App (Recommended — `.dmg` Installer)
+
+1. Download the latest **`NotchRelay-v*-macos-arm64.dmg`** from [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest).
+2. Double-click the `.dmg` and drag **NotchRelay.app** into **Applications**.
+3. On first launch, if macOS Gatekeeper warns (ad-hoc signed open-source build), run once:
+   ```bash
+   xattr -cr /Applications/NotchRelay.app
+   ```
+4. Launch **NotchRelay** from Spotlight or Applications — hover to expand the frosted-glass HUD, drag it anywhere on screen, or click the 📌 pin icon to keep it open.
+
+### 2. Use the Go CLI (macOS & Linux)
+
+Download a prebuilt CLI archive from [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest), or build from source:
 
 ```bash
 # Build the zero-dependency Go CLI
@@ -50,17 +62,11 @@ make build-core
 ./dist/notchrelay handoff --from claude --to agy --write-file
 ```
 
-### 2. Build & Launch the macOS Notch Dynamic Island App (macOS 14+)
+### 3. Build macOS `.dmg` from Source (macOS 14+)
 
 ```bash
-# Builds Go CLI + SwiftUI app and bundles dist/NotchRelay.app
-make app
-
-# Launch the Dynamic Island HUD
-open dist/NotchRelay.app
+make dmg    # Outputs dist/NotchRelay-v0.1.0-macos-arm64.dmg
 ```
-
-Hover over the top notch pill to expand the Dynamic Island, or use the Menu Bar icon to toggle Demo Mode, refresh usage, or hide/show the HUD.
 
 ---
 
