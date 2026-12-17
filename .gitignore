@@ -1,0 +1,20 @@
+# OS & IDE
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Build outputs
+dist/
+bin/
+core/notchrelay
+*.dmg
+
+# Swift / Xcode
+macos/.build/
+macos/.swiftpm/
+*.xcodeproj/xcuserdata/
+DerivedData/
+
+# Handoff artifacts
+.notchrelay-handoff.md
