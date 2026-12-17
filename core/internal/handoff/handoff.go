@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -19,11 +18,15 @@ type DeliveryOptions struct {
 	WriteFile     bool
 	FilePath      string
 	LaunchTarget  bool
+	OpenTerminal  bool
+	Terminal      TerminalApp
 
 	// ClipboardWriter overrides OS clipboard writing (useful for deterministic unit tests).
 	ClipboardWriter func(text string) error
 	// CommandRunner overrides launching target agent CLIs (useful for unit tests).
 	CommandRunner func(dir string, name string, args ...string) error
+	// TerminalLauncher overrides opening a macOS Terminal/iTerm2 window (useful for unit tests).
+	TerminalLauncher func(app TerminalApp, shellCmd string) error
 }
 
 // DeliveryResult summarizes what actions were executed during delivery.
@@ -31,6 +34,8 @@ type DeliveryResult struct {
 	CopiedToClipboard bool     `json:"copied_to_clipboard"`
 	WrittenFilePath   string   `json:"written_file_path,omitempty"`
 	LaunchedCommand   []string `json:"launched_command,omitempty"`
+	OpenedTerminal    string   `json:"opened_terminal,omitempty"`
+	TerminalCommand   string   `json:"terminal_command,omitempty"`
 	Notes             []string `json:"notes,omitempty"`
 }
 
@@ -49,14 +54,10 @@ func Deliver(bundle *model.HandoffBundle, opts DeliveryOptions) (*DeliveryResult
 		res.CopiedToClipboard = true
 	}
 
-	if opts.WriteFile || opts.FilePath != "" {
-		outPath := opts.FilePath
-		if outPath == "" {
-			if bundle.Workspace != "" {
-				outPath = filepath.Join(bundle.Workspace, DefaultHandoffFilename)
-			} else {
-				outPath = DefaultHandoffFilename
-			}
+	if opts.WriteFile || opts.FilePath != "" || opts.OpenTerminal {
+		outPath, err := ensureHandoffFilePath(bundle, opts.FilePath)
+		if err != nil {
+			return res, fmt.Errorf("resolve handoff file path: %w", err)
 		}
 		if err := os.WriteFile(outPath, []byte(bundle.Markdown), 0o644); err != nil {
 			return res, fmt.Errorf("write handoff file %s: %w", outPath, err)
@@ -64,7 +65,24 @@ func Deliver(bundle *model.HandoffBundle, opts DeliveryOptions) (*DeliveryResult
 		res.WrittenFilePath = outPath
 	}
 
-	if opts.LaunchTarget {
+	if opts.OpenTerminal {
+		shellCmd, note := BuildTerminalShellCommand(bundle.TargetAgent, bundle.Workspace, res.WrittenFilePath)
+		if note != "" {
+			res.Notes = append(res.Notes, note)
+		}
+		if shellCmd != "" {
+			resolvedApp := DetectTerminalApp(opts.Terminal)
+			launcher := opts.TerminalLauncher
+			if launcher == nil {
+				launcher = launchInMacOSTerminal
+			}
+			if err := launcher(resolvedApp, shellCmd); err != nil {
+				return res, fmt.Errorf("open terminal (%s): %w", resolvedApp, err)
+			}
+			res.OpenedTerminal = string(resolvedApp)
+			res.TerminalCommand = shellCmd
+		}
+	} else if opts.LaunchTarget {
 		cmdName, cmdArgs, note := BuildLaunchCommand(bundle.TargetAgent, bundle.Markdown)
 		if note != "" {
 			res.Notes = append(res.Notes, note)
