@@ -1,38 +1,6 @@
 import AppKit
 import SwiftUI
 
-struct NotchMetrics {
-    let hasNotch: Bool
-    let notchWidth: CGFloat
-    let topInset: CGFloat
-    let screenFrame: NSRect
-
-    static func current() -> NotchMetrics {
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else {
-            return NotchMetrics(hasNotch: false, notchWidth: 0, topInset: 0, screenFrame: NSRect(x: 0, y: 0, width: 1440, height: 900))
-        }
-        let safeTop = screen.safeAreaInsets.top
-        let hasNotch = safeTop > 0
-
-        var notchW: CGFloat = 180
-        if hasNotch,
-           let leftArea = screen.auxiliaryTopLeftArea,
-           let rightArea = screen.auxiliaryTopRightArea {
-            let computed = rightArea.minX - leftArea.maxX
-            if computed > 80 && computed < 340 {
-                notchW = computed
-            }
-        }
-
-        return NotchMetrics(
-            hasNotch: hasNotch,
-            notchWidth: hasNotch ? notchW : 0,
-            topInset: safeTop,
-            screenFrame: screen.frame
-        )
-    }
-}
-
 final class NotchPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
@@ -48,9 +16,10 @@ final class NotchPanel: NSPanel {
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         self.isOpaque = false
         self.backgroundColor = .clear
-        self.hasShadow = false
+        self.hasShadow = true
         self.hidesOnDeactivate = false
-        self.isMovable = false
+        self.isMovable = true
+        self.isMovableByWindowBackground = true
         self.ignoresMouseEvents = false
     }
 }
@@ -58,26 +27,27 @@ final class NotchPanel: NSPanel {
 @MainActor
 final class NotchWindowController: ObservableObject {
     @Published var isExpanded = false
+    @Published var isPinned = false
     @Published var isHoveringWorkspace = false
-    @Published var metrics: NotchMetrics = .current()
+
+    private static let anchorXKey = "notchrelay.customAnchorX"
+    private static let anchorYKey = "notchrelay.customAnchorY"
 
     private var panel: NotchPanel?
     private var collapseWorkItem: DispatchWorkItem?
     private var screenObserver: Any?
+    private var moveObserver: Any?
+    private var isProgrammaticMove = false
+    private var customAnchorTopCenter: CGPoint?
 
-    private var collapsedSize: NSSize {
-        if metrics.hasNotch {
-            // Hugs the MacBook notch with compact left & right ears.
-            return NSSize(width: max(metrics.notchWidth + 96, 268), height: max(metrics.topInset + 2, 34))
-        }
-        // Floating top-center pill on non-notch displays.
-        return NSSize(width: 244, height: 34)
+    let collapsedSize = NSSize(width: 224, height: 34)
+    let expandedSize = NSSize(width: 372, height: 356)
+
+    init() {
+        loadSavedAnchor()
     }
 
-    private let expandedSize = NSSize(width: 404, height: 364)
-
     func attach(bridge: CoreBridge) {
-        metrics = .current()
         let initialFrame = frameFor(size: collapsedSize)
         let panel = NotchPanel(contentRect: initialFrame)
 
@@ -99,6 +69,16 @@ final class NotchWindowController: ObservableObject {
                 self?.reposition(animated: false)
             }
         }
+
+        moveObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didMoveNotification,
+            object: panel,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.handleUserWindowMove()
+            }
+        }
     }
 
     func setVisible(_ visible: Bool) {
@@ -113,22 +93,39 @@ final class NotchWindowController: ObservableObject {
         panel?.isVisible ?? false
     }
 
+    func togglePinned() {
+        isPinned.toggle()
+        if isPinned {
+            collapseWorkItem?.cancel()
+            expand()
+        }
+    }
+
+    func resetPosition() {
+        customAnchorTopCenter = nil
+        UserDefaults.standard.removeObject(forKey: Self.anchorXKey)
+        UserDefaults.standard.removeObject(forKey: Self.anchorYKey)
+        reposition(animated: true)
+    }
+
     func handleHover(_ hovering: Bool) {
         collapseWorkItem?.cancel()
         if hovering {
             expand()
-        } else {
+        } else if !isPinned {
             let item = DispatchWorkItem { [weak self] in
-                self?.collapse()
+                guard let self, !self.isPinned else { return }
+                self.collapse()
             }
             collapseWorkItem = item
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.24, execute: item)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28, execute: item)
         }
     }
 
     func toggleExpanded() {
         collapseWorkItem?.cancel()
         if isExpanded {
+            isPinned = false
             collapse()
         } else {
             expand()
@@ -137,37 +134,91 @@ final class NotchWindowController: ObservableObject {
 
     func expand() {
         guard !isExpanded else { return }
-        metrics = .current()
-        // Expand the panel frame immediately so SwiftUI has room to spring open cleanly.
-        panel?.setFrame(frameFor(size: expandedSize), display: true, animate: false)
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
+        applyFrame(frameFor(size: expandedSize), animated: false)
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
             isExpanded = true
         }
+        panel?.invalidateShadow()
     }
 
     func collapse() {
         guard isExpanded else { return }
-        withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.88)) {
             isExpanded = false
         }
-        // Shrink the hit-test panel back to pill bounds after collapse settles.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.30) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) { [weak self] in
             guard let self, !self.isExpanded else { return }
-            self.panel?.setFrame(self.frameFor(size: self.collapsedSize), display: true, animate: false)
+            self.applyFrame(self.frameFor(size: self.collapsedSize), animated: false)
+            self.panel?.invalidateShadow()
         }
     }
 
     private func reposition(animated: Bool) {
-        metrics = .current()
         let size = isExpanded ? expandedSize : collapsedSize
-        panel?.setFrame(frameFor(size: size), display: true, animate: animated)
+        applyFrame(frameFor(size: size), animated: animated)
+        panel?.invalidateShadow()
     }
 
+    private func applyFrame(_ frame: NSRect, animated: Bool) {
+        guard let panel else { return }
+        isProgrammaticMove = true
+        panel.setFrame(frame, display: true, animate: animated)
+        DispatchQueue.main.async { [weak self] in
+            self?.isProgrammaticMove = false
+        }
+    }
+
+    private func handleUserWindowMove() {
+        guard !isProgrammaticMove, let panel else { return }
+        let f = panel.frame
+        let anchor = CGPoint(x: f.midX, y: f.maxY)
+        customAnchorTopCenter = anchor
+        UserDefaults.standard.set(Double(anchor.x), forKey: Self.anchorXKey)
+        UserDefaults.standard.set(Double(anchor.y), forKey: Self.anchorYKey)
+    }
+
+    private func loadSavedAnchor() {
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: Self.anchorXKey) != nil,
+           defaults.object(forKey: Self.anchorYKey) != nil {
+            let x = defaults.double(forKey: Self.anchorXKey)
+            let y = defaults.double(forKey: Self.anchorYKey)
+            customAnchorTopCenter = CGPoint(x: x, y: y)
+        }
+    }
+
+    /// Computes a clean frame that respects any MacBook display geometry (pill cutout,
+    /// classic notch, or non-notch/external monitor) by docking safely below visibleFrame.maxY
+    /// unless the user dragged the HUD to a custom screen location.
     private func frameFor(size: NSSize) -> NSRect {
-        let screen = metrics.screenFrame
-        let x = screen.midX - (size.width / 2.0)
-        let topOffset: CGFloat = metrics.hasNotch ? 0 : 28
-        let y = screen.maxY - topOffset - size.height
+        let targetScreen = screenForAnchor(customAnchorTopCenter) ?? NSScreen.main ?? NSScreen.screens.first
+        let visible = targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 875)
+        let margin: CGFloat = 8
+
+        let anchorX: CGFloat
+        let anchorTopY: CGFloat
+        if let custom = customAnchorTopCenter {
+            anchorX = custom.x
+            anchorTopY = custom.y
+        } else {
+            anchorX = visible.midX
+            anchorTopY = visible.maxY - margin
+        }
+
+        // Clamp within the screen's visible bounds so expanding near an edge never clips off-screen.
+        let minX = visible.minX + margin
+        let maxX = max(minX, visible.maxX - size.width - margin)
+        let x = min(max(anchorX - size.width / 2.0, minX), maxX)
+
+        let minY = visible.minY + margin
+        let maxY = max(minY, visible.maxY - size.height - margin)
+        let y = min(max(anchorTopY - size.height, minY), maxY)
+
         return NSRect(x: round(x), y: round(y), width: size.width, height: size.height)
+    }
+
+    private func screenForAnchor(_ point: CGPoint?) -> NSScreen? {
+        guard let point else { return nil }
+        return NSScreen.screens.first(where: { $0.frame.contains(point) })
     }
 }
