@@ -153,6 +153,17 @@ enum Formatters {
         return "\(max(1, mins))m"
     }
 
+    static func windowLabel(minutes: Int, fallback: String) -> String {
+        guard minutes > 0 else { return fallback }
+        if minutes % 1440 == 0 {
+            return "\(minutes / 1440)d"
+        }
+        if minutes % 60 == 0 {
+            return "\(minutes / 60)h"
+        }
+        return "\(minutes)m"
+    }
+
     static func shortWorkspace(_ path: String?) -> String {
         guard let path, !path.isEmpty else { return "No workspace" }
         let home = FileManager.default.homeDirectoryForCurrentUser.path

@@ -78,6 +78,29 @@ struct QuotaRowView: View {
             }
             .frame(height: 4.5)
 
+            // Provider-reported rolling limit windows (e.g. Codex 5h + 7d), when available.
+            if let primary = summary.rateLimitPrimary {
+                HStack(spacing: 6) {
+                    rateLimitChip(label: Formatters.windowLabel(minutes: primary.windowMinutes, fallback: "5h"), percent: primary.usedPercent)
+                    if let secondary = summary.rateLimitSecondary {
+                        rateLimitChip(label: Formatters.windowLabel(minutes: secondary.windowMinutes, fallback: "7d"), percent: secondary.usedPercent)
+                    }
+
+                    Spacer()
+
+                    if let reset = Formatters.countdown(until: primary.resetsAt) {
+                        HStack(spacing: 3) {
+                            Image(systemName: "clock")
+                                .font(.system(size: 8.5))
+                            Text(reset)
+                        }
+                        .font(.system(size: 10))
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.66))
+                    }
+                }
+            }
+
             HStack(spacing: 6) {
                 Text("\(Formatters.tokens(summary.tokens.totalTokens)) · \(summary.sessionCount) sess")
                     .font(.system(size: 10))
@@ -86,16 +109,7 @@ struct QuotaRowView: View {
 
                 Spacer()
 
-                if let reset = Formatters.countdown(until: summary.rateLimitPrimary?.resetsAt) {
-                    HStack(spacing: 3) {
-                        Image(systemName: "clock")
-                            .font(.system(size: 8.5))
-                        Text(reset)
-                    }
-                    .font(.system(size: 10))
-                    .monospacedDigit()
-                    .foregroundStyle(.white.opacity(0.66))
-                } else if let cost = summary.tokens.costUSD, cost > 0 {
+                if let cost = summary.tokens.costUSD, cost > 0 {
                     Text(String(format: "$%.3f", cost))
                         .font(.system(size: 10))
                         .monospacedDigit()
@@ -110,11 +124,32 @@ struct QuotaRowView: View {
         }
         .padding(.vertical, 7)
         .padding(.horizontal, 10)
-        .background(Color.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(
+            Color.white.opacity(summary.available ? 0.075 : 0.04),
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+        )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.7)
+                .strokeBorder(Color.white.opacity(summary.available ? 0.10 : 0.06), lineWidth: 0.7)
         )
+        .opacity(summary.available ? 1.0 : 0.62)
+    }
+
+    private func rateLimitChip(label: String, percent: Double) -> some View {
+        let pct = min(max(percent, 0), 100)
+        let hot = pct >= 92
+        return HStack(spacing: 4) {
+            Text(label)
+                .font(.system(size: 9, weight: .bold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.62))
+            Text(String(format: "%.0f%%", pct))
+                .font(.system(size: 9.5, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(hot ? Color(red: 1.0, green: 0.60, blue: 0.54) : .white.opacity(0.88))
+        }
+        .padding(.horizontal, 5.5)
+        .padding(.vertical, 2)
+        .background(Color.white.opacity(0.09), in: Capsule())
     }
 
     private var rightStatusText: String {

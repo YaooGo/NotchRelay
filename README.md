@@ -20,10 +20,12 @@ NotchRelay solves both problems locally, with **zero cloud telemetry** and **zer
    - Distills any session into a compact **< 4 KB Markdown Handoff Bundle** (primary goal, recent instructions, touched files, `git status` / `git diff --stat`, recent decisions & tool calls).
    - Delivers straight to your clipboard, `.notchrelay-handoff.md`, or launches the target CLI in the exact workspace.
 2. **macOS Notch "Dynamic Island" HUD (SwiftUI + AppKit)**
-   - **Collapsed pill** hugging the MacBook notch (or top-center pill on non-notch displays) showing the active agent dot and live quota progress.
+   - **Frosted glass surface** with layered backdrop blur, specular top highlight and rim light on both the collapsed pill and the expanded card.
+   - **Collapsed pill** hugging the MacBook notch (or top-center pill on non-notch displays) showing **every available subscription at a glance** (AGY / Codex / Claude dot + live quota percent), with the active agent highlighted.
    - **Expanded Dynamic Island** on hover/click with spring animation:
-     - Per-agent rolling-window usage bars, token breakdowns, and live Codex 5h/7d rate-limit reset countdowns.
+     - Per-agent rolling-window usage bars, token breakdowns, 5h/7d rate-limit chips, and live Codex reset countdowns; the card height adapts to fit all subscriptions.
      - 1-click handoff actions: `AGY → Codex`, `Codex → Claude`, `Claude → AGY`, and `Copy Active`.
+   - **Draggable & dockable**: drag the HUD anywhere from any non-control area (position is remembered), or **tuck it into the menu bar** — the status item then shows a compact quota summary (`AGY 26% · Codex 62% · Claude 26%`), left-click opens the HUD, right-click opens the menu.
 
 ---
 

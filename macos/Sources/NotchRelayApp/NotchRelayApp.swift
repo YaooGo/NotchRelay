@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 @main
@@ -13,15 +14,19 @@ struct NotchRelayApp: App {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let bridge = CoreBridge()
     private let notchController = NotchWindowController()
     private var statusItem: NSStatusItem?
+    private var statusMenu: NSMenu?
+    private var tuckMenuItem: NSMenuItem?
+    private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         notchController.attach(bridge: bridge)
         setupMenuBar()
+        observeStatusChanges()
     }
 
     private func setupMenuBar() {
@@ -29,15 +34,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let button = item.button {
             button.image = NSImage(systemSymbolName: "arrow.left.arrow.right.circle.fill", accessibilityDescription: "NotchRelay")
             button.image?.isTemplate = true
+            button.imagePosition = .imageLeading
+            button.target = self
+            button.action = #selector(statusItemClicked(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
 
         let menu = NSMenu()
+        menu.delegate = self
         menu.addItem(withTitle: "NotchRelay v0.1.0", action: nil, keyEquivalent: "")
         menu.addItem(.separator())
 
         let toggleHUD = NSMenuItem(title: "Show / Hide HUD", action: #selector(toggleHUDAction), keyEquivalent: "h")
         toggleHUD.target = self
         menu.addItem(toggleHUD)
+
+        let tuckHUD = NSMenuItem(title: "Tuck HUD into Menu Bar", action: #selector(toggleTuckAction), keyEquivalent: "t")
+        tuckHUD.target = self
+        menu.addItem(tuckHUD)
+        self.tuckMenuItem = tuckHUD
 
         let pinHUD = NSMenuItem(title: "Pin / Unpin Expanded HUD", action: #selector(togglePinAction), keyEquivalent: "p")
         pinHUD.target = self
@@ -69,12 +84,89 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         quitItem.target = self
         menu.addItem(quitItem)
 
-        item.menu = menu
+        self.statusMenu = menu
         self.statusItem = item
+        updateStatusItem(bridge.report)
+    }
+
+    private func observeStatusChanges() {
+        bridge.$report
+            .receive(on: RunLoop.main)
+            .sink { [weak self] report in
+                self?.updateStatusItem(report)
+            }
+            .store(in: &cancellables)
+
+        notchController.$isTuckedInMenuBar
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.updateStatusItem(self.bridge.report)
+            }
+            .store(in: &cancellables)
+    }
+
+    /// When tucked, the status item shows a compact quota summary for every available
+    /// subscription (e.g. "AGY 26% · Codex 62% · Claude 26%"); otherwise it stays icon-only.
+    private func updateStatusItem(_ report: UsageReport?) {
+        guard let button = statusItem?.button else { return }
+        if let symbol = NSImage(systemSymbolName: "arrow.left.arrow.right.circle.fill", accessibilityDescription: "NotchRelay") {
+            symbol.isTemplate = true
+            button.image = symbol
+        }
+        button.imagePosition = .imageLeading
+
+        guard notchController.isTuckedInMenuBar else {
+            button.title = ""
+            button.toolTip = "NotchRelay — click to expand HUD, right-click for menu"
+            return
+        }
+
+        let parts = (report?.agents ?? []).filter(\.available).map { summary in
+            String(format: "%@ %.0f%%", summary.agent.shortLabel, min(max(summary.budgetUsedPercent, 0), 100))
+        }
+        button.title = parts.isEmpty ? "NotchRelay" : parts.joined(separator: " · ")
+        button.font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
+        button.toolTip = "NotchRelay is tucked in the menu bar — click to open HUD, right-click for menu"
+    }
+
+    @objc private func statusItemClicked(_ sender: Any?) {
+        let event = NSApp.currentEvent
+        let isSecondaryClick = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
+        if isSecondaryClick {
+            showStatusMenu()
+        } else if notchController.isTuckedInMenuBar {
+            notchController.untuckAndExpand()
+        } else {
+            notchController.toggleExpanded()
+        }
+    }
+
+    private func showStatusMenu() {
+        guard let statusItem, let statusMenu else { return }
+        statusItem.menu = statusMenu
+        statusItem.button?.performClick(nil)
+        statusItem.menu = nil
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        tuckMenuItem?.state = notchController.isTuckedInMenuBar ? .on : .off
     }
 
     @objc private func toggleHUDAction() {
-        notchController.setVisible(!notchController.isVisible)
+        if notchController.isTuckedInMenuBar {
+            notchController.setTucked(false)
+        } else {
+            notchController.setVisible(!notchController.isVisible)
+        }
+    }
+
+    @objc private func toggleTuckAction() {
+        let willTuck = !notchController.isTuckedInMenuBar
+        notchController.setTucked(willTuck)
+        if !willTuck {
+            notchController.expand()
+        }
     }
 
     @objc private func togglePinAction() {
