@@ -42,7 +42,7 @@ final class NotchWindowController: ObservableObject {
     private var isProgrammaticMove = false
     private var customAnchorTopCenter: CGPoint?
 
-    let collapsedSize = NSSize(width: 300, height: 34)
+    let collapsedSize = NSSize(width: 48, height: 48)
     private var measuredExpandedHeight: CGFloat = 392
     var expandedSize: NSSize {
         NSSize(width: 372, height: min(max(measuredExpandedHeight, 220), 760))
