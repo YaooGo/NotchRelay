@@ -27,7 +27,19 @@
 
 ## 快速开始
 
-### 1. 使用 Go CLI（支持 macOS / Linux）
+### 1. 安装 macOS 客户端（推荐：直接下载 `.dmg` 安装包）
+
+1. 前往 [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest) 下载最新的 **`NotchRelay-v*-macos-arm64.dmg`**；
+2. 双击打开 `.dmg`，将 **NotchRelay.app** 拖入 **Applications（应用程序）**；
+3. 由于开源版暂未购买 Apple 开发者证书，首次打开如提示「无法验证开发者」，执行一次即可：
+   ```bash
+   xattr -cr /Applications/NotchRelay.app
+   ```
+4. 从聚焦搜索（Spotlight）或应用程序启动 **NotchRelay**——悬停即可展开毛玻璃 HUD，按住可自由拖到屏幕任意位置，点 📌 按钮可固定常驻显示。
+
+### 2. 使用 Go CLI（支持 macOS / Linux）
+
+可在 [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest) 直接下载对应平台的 CLI 压缩包，或源码编译：
 
 ```bash
 # 编译零依赖 Go CLI
@@ -48,17 +60,11 @@ make build-core
 ./dist/notchrelay handoff --from claude --to agy --write-file
 ```
 
-### 2. 编译并启动 macOS 灵动岛应用（macOS 14+）
+### 3. 本地源码打包 `.dmg` 安装镜像（macOS 14+）
 
 ```bash
-# 编译 Go Core + SwiftUI 应用，打包生成 dist/NotchRelay.app
-make app
-
-# 启动刘海屏灵动岛 HUD
-open dist/NotchRelay.app
+make dmg    # 生成 dist/NotchRelay-v0.1.0-macos-arm64.dmg
 ```
-
-鼠标悬停在屏幕顶部刘海胶囊上即可展开灵动岛；也可通过右上角菜单栏图标随时刷新、切换 Demo 模式或显隐悬浮窗。
 
 ---
 
