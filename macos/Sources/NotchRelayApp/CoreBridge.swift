@@ -21,6 +21,7 @@ final class CoreBridge: ObservableObject {
 
     private var pollTimer: Timer?
     private var toastDismissTask: Task<Void, Never>?
+    private var pendingRefresh = false
 
     init() {
         startPolling()
@@ -42,17 +43,28 @@ final class CoreBridge: ObservableObject {
     }
 
     func refresh() async {
-        guard !isRefreshing else { return }
+        if isRefreshing {
+            pendingRefresh = true
+            return
+        }
         isRefreshing = true
-        defer { isRefreshing = false }
+        defer {
+            isRefreshing = false
+            if pendingRefresh {
+                pendingRefresh = false
+                Task { await self.refresh() }
+            }
+        }
 
         guard let binary = Self.resolveBinaryPath() else {
             lastError = "notchrelay CLI not found. Run `make app` or install notchrelay."
             return
         }
 
-        var args = ["usage", "--window", windowDuration, "--json"]
-        if demoMode {
+        let requestedWindow = windowDuration
+        let requestedDemo = demoMode
+        var args = ["usage", "--window", requestedWindow, "--json"]
+        if requestedDemo {
             args.append("--demo")
         }
 
@@ -63,6 +75,32 @@ final class CoreBridge: ObservableObject {
             self.lastError = nil
         } catch {
             self.lastError = error.localizedDescription
+        }
+    }
+
+    func openWorkspace(_ rawPath: String?, copyOnly: Bool = false) {
+        guard let rawPath, !rawPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            showToast("No workspace path recorded for this session")
+            return
+        }
+        let expanded = (rawPath as NSString).expandingTildeInPath
+        let fm = FileManager.default
+
+        if copyOnly || !fm.fileExists(atPath: expanded) {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(expanded, forType: .string)
+            let label = copyOnly ? "Copied path" : "Copied workspace path (not on disk)"
+            showToast("\(label): \(Formatters.shortWorkspace(expanded))")
+            return
+        }
+
+        let url = URL(fileURLWithPath: expanded)
+        if NSWorkspace.shared.open(url) {
+            showToast("Opened \(url.lastPathComponent) in Finder")
+        } else {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(expanded, forType: .string)
+            showToast("Copied path: \(Formatters.shortWorkspace(expanded))")
         }
     }
 

@@ -1,8 +1,11 @@
+import AppKit
 import SwiftUI
 
 struct NotchView: View {
     @ObservedObject var controller: NotchWindowController
     @ObservedObject var bridge: CoreBridge
+
+    private let windowOptions = ["5h", "24h"]
 
     private var activeAgent: AgentKind {
         bridge.report?.activeSession?.agent ?? .agy
@@ -103,10 +106,33 @@ struct NotchView: View {
                     }
 
                     if let active = bridge.report?.activeSession {
-                        Text("\(Formatters.shortWorkspace(active.workspace)) · \(active.title)")
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(.white.opacity(0.6))
-                            .lineLimit(1)
+                        Button {
+                            let optionPressed = NSEvent.modifierFlags.contains(.option)
+                            bridge.openWorkspace(active.workspace, copyOnly: optionPressed)
+                        } label: {
+                            HStack(spacing: 4) {
+                                if let ws = active.workspace, !ws.isEmpty {
+                                    Image(systemName: "folder.fill")
+                                        .font(.system(size: 9))
+                                        .foregroundStyle(controller.isHoveringWorkspace ? activeAgent.accentColor : .white.opacity(0.55))
+                                }
+                                Text("\(Formatters.shortWorkspace(active.workspace)) · \(active.title)")
+                                    .font(.system(size: 10.5))
+                                    .foregroundStyle(controller.isHoveringWorkspace ? .white.opacity(0.92) : .white.opacity(0.6))
+                                    .lineLimit(1)
+                            }
+                            .padding(.vertical, 1)
+                            .padding(.horizontal, 4)
+                            .background(
+                                controller.isHoveringWorkspace ? Color.white.opacity(0.08) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .onHover { hovering in
+                            controller.isHoveringWorkspace = hovering
+                        }
+                        .help("Click to open workspace in Finder · ⌥Click to copy path")
                     } else {
                         Text("Local AI Agent Quota & Handoff")
                             .font(.system(size: 10.5))
@@ -114,7 +140,9 @@ struct NotchView: View {
                     }
                 }
 
-                Spacer()
+                Spacer(minLength: 4)
+
+                windowSwitcher
 
                 Button {
                     Task { await bridge.refresh() }
@@ -184,5 +212,33 @@ struct NotchView: View {
                 .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.9)
         )
         .shadow(color: .black.opacity(0.55), radius: 22, y: 10)
+    }
+
+    private var windowSwitcher: some View {
+        HStack(spacing: 2) {
+            ForEach(windowOptions, id: \.self) { option in
+                let selected = bridge.windowDuration == option
+                Button {
+                    guard bridge.windowDuration != option else { return }
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.82)) {
+                        bridge.windowDuration = option
+                    }
+                } label: {
+                    Text(option)
+                        .font(.system(size: 10, weight: selected ? .bold : .medium, design: .monospaced))
+                        .foregroundStyle(selected ? .black : .white.opacity(0.68))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3.5)
+                        .background(
+                            selected ? Color.white : Color.clear,
+                            in: Capsule()
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2)
+        .background(Color.white.opacity(0.10), in: Capsule())
+        .help("Switch rolling usage window (5h / 24h)")
     }
 }
