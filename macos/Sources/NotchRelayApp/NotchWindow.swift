@@ -58,6 +58,7 @@ final class NotchPanel: NSPanel {
 @MainActor
 final class NotchWindowController: ObservableObject {
     @Published var isExpanded = false
+    @Published var isHoveringWorkspace = false
     @Published var metrics: NotchMetrics = .current()
 
     private var panel: NotchPanel?
@@ -73,7 +74,7 @@ final class NotchWindowController: ObservableObject {
         return NSSize(width: 244, height: 34)
     }
 
-    private let expandedSize = NSSize(width: 404, height: 348)
+    private let expandedSize = NSSize(width: 404, height: 364)
 
     func attach(bridge: CoreBridge) {
         metrics = .current()
