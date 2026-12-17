@@ -35,9 +35,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(withTitle: "NotchRelay v0.1.0", action: nil, keyEquivalent: "")
         menu.addItem(.separator())
 
-        let toggleHUD = NSMenuItem(title: "Toggle Notch HUD", action: #selector(toggleHUDAction), keyEquivalent: "h")
+        let toggleHUD = NSMenuItem(title: "Show / Hide HUD", action: #selector(toggleHUDAction), keyEquivalent: "h")
         toggleHUD.target = self
         menu.addItem(toggleHUD)
+
+        let pinHUD = NSMenuItem(title: "Pin / Unpin Expanded HUD", action: #selector(togglePinAction), keyEquivalent: "p")
+        pinHUD.target = self
+        menu.addItem(pinHUD)
+
+        let resetPos = NSMenuItem(title: "Reset Position to Top Center", action: #selector(resetPositionAction), keyEquivalent: "0")
+        resetPos.target = self
+        menu.addItem(resetPos)
+
+        menu.addItem(.separator())
 
         let refreshItem = NSMenuItem(title: "Refresh Usage Now", action: #selector(refreshAction), keyEquivalent: "r")
         refreshItem.target = self
@@ -65,6 +75,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func toggleHUDAction() {
         notchController.setVisible(!notchController.isVisible)
+    }
+
+    @objc private func togglePinAction() {
+        notchController.togglePinned()
+    }
+
+    @objc private func resetPositionAction() {
+        notchController.resetPosition()
+        bridge.showToast("Position reset to top center")
     }
 
     @objc private func refreshAction() {
