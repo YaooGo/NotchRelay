@@ -28,15 +28,7 @@ struct NotchView: View {
         let available = allAgents.filter(\.available)
         return available.isEmpty ? allAgents : available
     }
-
-    private var primaryPercent: Double {
-        guard let agents = bridge.report?.agents else { return 0 }
-        if let active = agents.first(where: { $0.agent == activeAgent }) {
-            return active.budgetUsedPercent
-        }
-        return agents.map(\.budgetUsedPercent).max() ?? 0
-    }
-
+    
     var body: some View {
         ZStack(alignment: .top) {
             if controller.isExpanded {
