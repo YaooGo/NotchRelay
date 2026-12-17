@@ -29,9 +29,11 @@ final class NotchWindowController: ObservableObject {
     @Published var isExpanded = false
     @Published var isPinned = false
     @Published var isHoveringWorkspace = false
+    @Published private(set) var isTuckedInMenuBar = false
 
     private static let anchorXKey = "notchrelay.customAnchorX"
     private static let anchorYKey = "notchrelay.customAnchorY"
+    private static let tuckedKey = "notchrelay.tuckedInMenuBar"
 
     private var panel: NotchPanel?
     private var collapseWorkItem: DispatchWorkItem?
@@ -40,11 +42,15 @@ final class NotchWindowController: ObservableObject {
     private var isProgrammaticMove = false
     private var customAnchorTopCenter: CGPoint?
 
-    let collapsedSize = NSSize(width: 224, height: 34)
-    let expandedSize = NSSize(width: 372, height: 356)
+    let collapsedSize = NSSize(width: 300, height: 34)
+    private var measuredExpandedHeight: CGFloat = 392
+    var expandedSize: NSSize {
+        NSSize(width: 372, height: min(max(measuredExpandedHeight, 220), 760))
+    }
 
     init() {
         loadSavedAnchor()
+        isTuckedInMenuBar = UserDefaults.standard.bool(forKey: Self.tuckedKey)
     }
 
     func attach(bridge: CoreBridge) {
@@ -54,10 +60,15 @@ final class NotchWindowController: ObservableObject {
         let rootView = NotchView(controller: self, bridge: bridge)
         let hostingView = NSHostingView(rootView: rootView)
         hostingView.wantsLayer = true
+        hostingView.layer?.isOpaque = false
         hostingView.layer?.backgroundColor = NSColor.clear.cgColor
 
         panel.contentView = hostingView
-        panel.orderFrontRegardless()
+        if isTuckedInMenuBar {
+            panel.orderOut(nil)
+        } else {
+            panel.orderFrontRegardless()
+        }
         self.panel = panel
 
         screenObserver = NotificationCenter.default.addObserver(
@@ -83,6 +94,9 @@ final class NotchWindowController: ObservableObject {
 
     func setVisible(_ visible: Bool) {
         if visible {
+            if isTuckedInMenuBar {
+                setTucked(false)
+            }
             panel?.orderFrontRegardless()
         } else {
             panel?.orderOut(nil)
@@ -91,6 +105,34 @@ final class NotchWindowController: ObservableObject {
 
     var isVisible: Bool {
         panel?.isVisible ?? false
+    }
+
+    // MARK: - Tuck into menu bar
+
+    /// Hides the floating HUD and hands quota display over to the menu bar status item.
+    /// Untucking restores the HUD at its last anchor position.
+    func setTucked(_ tucked: Bool) {
+        guard isTuckedInMenuBar != tucked else { return }
+        isTuckedInMenuBar = tucked
+        UserDefaults.standard.set(tucked, forKey: Self.tuckedKey)
+        if tucked {
+            collapseWorkItem?.cancel()
+            isPinned = false
+            isExpanded = false
+            panel?.orderOut(nil)
+        } else {
+            reposition(animated: false)
+            panel?.orderFrontRegardless()
+        }
+    }
+
+    /// Restores the HUD from the menu bar straight into the expanded state.
+    func untuckAndExpand() {
+        if isTuckedInMenuBar {
+            setTucked(false)
+        }
+        isPinned = true
+        expand()
     }
 
     func togglePinned() {
@@ -124,6 +166,10 @@ final class NotchWindowController: ObservableObject {
 
     func toggleExpanded() {
         collapseWorkItem?.cancel()
+        if isTuckedInMenuBar {
+            untuckAndExpand()
+            return
+        }
         if isExpanded {
             isPinned = false
             collapse()
@@ -133,6 +179,10 @@ final class NotchWindowController: ObservableObject {
     }
 
     func expand() {
+        if isTuckedInMenuBar {
+            setTucked(false)
+        }
+        panel?.orderFrontRegardless()
         guard !isExpanded else { return }
         applyFrame(frameFor(size: expandedSize), animated: false)
         withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
@@ -153,6 +203,18 @@ final class NotchWindowController: ObservableObject {
         }
     }
 
+    /// Called by NotchView with the measured intrinsic height of the expanded card so
+    /// every available subscription row is always visible without clipping.
+    func updateExpandedHeight(_ height: CGFloat) {
+        guard height > 0 else { return }
+        let clamped = min(max(height, 220), 760)
+        guard abs(clamped - measuredExpandedHeight) > 0.5 else { return }
+        measuredExpandedHeight = clamped
+        guard isExpanded else { return }
+        applyFrame(frameFor(size: expandedSize), animated: false)
+        panel?.invalidateShadow()
+    }
+
     private func reposition(animated: Bool) {
         let size = isExpanded ? expandedSize : collapsedSize
         applyFrame(frameFor(size: size), animated: animated)
@@ -163,7 +225,7 @@ final class NotchWindowController: ObservableObject {
         guard let panel else { return }
         isProgrammaticMove = true
         panel.setFrame(frame, display: true, animate: animated)
-        DispatchQueue.main.async { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
             self?.isProgrammaticMove = false
         }
     }

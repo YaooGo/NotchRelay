@@ -1,6 +1,13 @@
 import AppKit
 import SwiftUI
 
+private struct HUDExpandedHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 struct NotchView: View {
     @ObservedObject var controller: NotchWindowController
     @ObservedObject var bridge: CoreBridge
@@ -11,26 +18,17 @@ struct NotchView: View {
         bridge.report?.activeSession?.agent ?? .agy
     }
 
-    private var primaryPercent: Double {
-        guard let agents = bridge.report?.agents else { return 0 }
-        if let active = agents.first(where: { $0.agent == activeAgent }) {
-            return active.budgetUsedPercent
-        }
-        return agents.map(\.budgetUsedPercent).max() ?? 0
+    private var allAgents: [UsageSummary] {
+        bridge.report?.agents ?? []
     }
 
-    private var glassBorderGradient: LinearGradient {
-        LinearGradient(
-            colors: [
-                Color.white.opacity(0.34),
-                Color.white.opacity(0.14),
-                Color.white.opacity(0.07)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
+    /// Agents with a detected local subscription; falls back to the full list so
+    /// the pill never renders empty while usage is loading or when nothing is found.
+    private var collapsedAgents: [UsageSummary] {
+        let available = allAgents.filter(\.available)
+        return available.isEmpty ? allAgents : available
     }
-
+    
     var body: some View {
         ZStack(alignment: .top) {
             if controller.isExpanded {
@@ -48,63 +46,103 @@ struct NotchView: View {
         .onHover { hovering in
             controller.handleHover(hovering)
         }
+        .onPreferenceChange(HUDExpandedHeightKey.self) { height in
+            guard height > 0 else { return }
+            Task { @MainActor in
+                controller.updateExpandedHeight(height)
+            }
+        }
     }
 
+    // MARK: - Collapsed pill (all available subscriptions at a glance)
+
     private var collapsedGlassPill: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 5) {
-                Circle()
-                    .fill(activeAgent.accentColor)
-                    .frame(width: 7, height: 7)
-                    .shadow(color: activeAgent.accentColor.opacity(0.75), radius: 3)
-                Text(activeAgent.shortLabel)
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.95))
-            }
-
-            Rectangle()
-                .fill(Color.white.opacity(0.18))
-                .frame(width: 0.75, height: 12)
-
-            HStack(spacing: 6) {
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(Color.white.opacity(0.18))
-                        .frame(width: 44, height: 4.5)
-                    Capsule()
+        HStack(spacing: 7) {
+            if collapsedAgents.isEmpty {
+                HStack(spacing: 5) {
+                    Circle()
                         .fill(activeAgent.accentColor)
-                        .frame(width: max(4, 44 * CGFloat(min(max(primaryPercent, 0), 100) / 100.0)), height: 4.5)
+                        .frame(width: 7, height: 7)
+                    Text(activeAgent.shortLabel)
+                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.95))
                 }
-                Text(String(format: "%.0f%%", min(max(primaryPercent, 0), 100)))
-                    .font(.system(size: 11, weight: .semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(.white.opacity(0.88))
+            } else {
+                ForEach(Array(collapsedAgents.enumerated()), id: \.element.id) { index, summary in
+                    if index > 0 {
+                        Rectangle()
+                            .fill(Color.white.opacity(0.16))
+                            .frame(width: 0.75, height: 12)
+                    }
+                    collapsedAgentChip(summary)
+                }
             }
 
             Spacer(minLength: 2)
 
             Image(systemName: "line.3.horizontal")
                 .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.38))
+                .foregroundStyle(.white.opacity(0.42))
         }
-        .padding(.horizontal, 13)
+        .padding(.horizontal, 12)
         .frame(width: controller.collapsedSize.width, height: controller.collapsedSize.height)
-        .background(
+        .background {
             ZStack {
-                VisualEffectView(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: 17)
-                Color.black.opacity(0.16)
+                GlassSurface(cornerRadius: 17, tint: Color.black.opacity(0.18))
+                WindowDragArea {
+                    controller.toggleExpanded()
+                }
             }
-        )
+        }
         .clipShape(Capsule())
         .overlay(
             Capsule()
-                .strokeBorder(glassBorderGradient, lineWidth: 0.85)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.42), Color.white.opacity(0.10)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 0.9
+                )
         )
         .contentShape(Capsule())
-        .onTapGesture {
-            controller.toggleExpanded()
-        }
     }
+
+    private func collapsedAgentChip(_ summary: UsageSummary) -> some View {
+        let isActive = summary.agent == activeAgent
+        let pct = min(max(summary.budgetUsedPercent, 0), 100)
+        let unavailable = !summary.available
+
+        return HStack(spacing: 4) {
+            Circle()
+                .fill(unavailable ? Color.white.opacity(0.25) : summary.agent.accentColor)
+                .frame(width: 6.5, height: 6.5)
+                .shadow(
+                    color: summary.agent.accentColor.opacity(isActive ? 0.8 : 0.3),
+                    radius: isActive ? 3 : 1.5
+                )
+            Text(summary.agent.shortLabel)
+                .font(.system(size: 10.5, weight: isActive ? .bold : .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(isActive ? 0.97 : 0.76))
+            Text(unavailable ? "–" : String(format: "%.0f%%", pct))
+                .font(.system(size: 10.5, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(
+                    unavailable
+                        ? .white.opacity(0.4)
+                        : (pct >= 92 ? Color(red: 1.0, green: 0.60, blue: 0.54) : .white.opacity(isActive ? 0.94 : 0.74))
+                )
+        }
+        .padding(.horizontal, 4)
+        .padding(.vertical, 2)
+        .background(
+            isActive ? Color.white.opacity(0.10) : Color.clear,
+            in: Capsule()
+        )
+    }
+
+    // MARK: - Expanded Dynamic Island card
 
     private var expandedGlassCard: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -112,8 +150,8 @@ struct NotchView: View {
             HStack {
                 Spacer()
                 Capsule()
-                    .fill(Color.white.opacity(0.24))
-                    .frame(width: 32, height: 3.5)
+                    .fill(Color.white.opacity(0.28))
+                    .frame(width: 34, height: 3.5)
                 Spacer()
             }
             .padding(.top, 2)
@@ -215,9 +253,9 @@ struct NotchView: View {
                     .lineLimit(2)
             }
 
-            // Per-agent quota rows
+            // Per-agent quota rows — every subscription in the report is rendered.
             VStack(spacing: 6) {
-                if let agents = bridge.report?.agents {
+                if let agents = bridge.report?.agents, !agents.isEmpty {
                     ForEach(agents) { summary in
                         QuotaRowView(summary: summary)
                     }
@@ -249,25 +287,39 @@ struct NotchView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color(red: 0.22, green: 0.86, blue: 0.56).opacity(0.22), in: RoundedRectangle(cornerRadius: 8))
             }
+
+            Text("Drag to move · Right-click the menu bar icon to tuck into menu bar")
+                .font(.system(size: 9))
+                .foregroundStyle(.white.opacity(0.38))
+                .frame(maxWidth: .infinity, alignment: .center)
         }
         .padding(.top, 8)
         .padding(.horizontal, 13)
-        .padding(.bottom, 13)
+        .padding(.bottom, 12)
         .frame(width: controller.expandedSize.width)
-        .background(
+        .fixedSize(horizontal: false, vertical: true)
+        .background {
             ZStack {
-                VisualEffectView(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: 22)
-                LinearGradient(
-                    colors: [Color.white.opacity(0.06), Color.black.opacity(0.22)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
+                GlassSurface(cornerRadius: 22, tint: Color.black.opacity(0.16))
+                WindowDragArea()
             }
-        )
+        }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(glassBorderGradient, lineWidth: 0.9)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.46), Color.white.opacity(0.12), Color.white.opacity(0.05)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.0
+                )
+        )
+        .background(
+            GeometryReader { geo in
+                Color.clear.preference(key: HUDExpandedHeightKey.self, value: geo.size.height)
+            }
         )
     }
 
