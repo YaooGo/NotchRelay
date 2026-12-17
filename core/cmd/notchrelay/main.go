@@ -247,9 +247,16 @@ func runHandoff(reg *adapter.Registry, args []string, stdout, stderr io.Writer) 
 	writeFileFlag := fs.Bool("write-file", false, "Write .notchrelay-handoff.md into workspace")
 	fileFlag := fs.String("file", "", "Explicit file path to write handoff markdown")
 	stdoutFlag := fs.Bool("stdout", false, "Print handoff markdown to stdout")
-	launchFlag := fs.Bool("launch", false, "Launch target agent CLI with the handoff prompt")
+	launchFlag := fs.Bool("launch", false, "Launch target agent CLI directly in current terminal")
+	openTerminalFlag := fs.Bool("open-terminal", false, "Open a new macOS Terminal/iTerm2 window in workspace and launch target CLI")
+	terminalFlag := fs.String("terminal", "auto", "Terminal app for --open-terminal (auto, terminal, iterm2)")
 	jsonFlag := fs.Bool("json", false, "Output structured JSON bundle and delivery result")
 	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	termApp, err := handoff.ParseTerminalApp(*terminalFlag)
+	if err != nil {
 		return err
 	}
 
@@ -312,6 +319,8 @@ func runHandoff(reg *adapter.Registry, args []string, stdout, stderr io.Writer) 
 		WriteFile:     *writeFileFlag,
 		FilePath:      *fileFlag,
 		LaunchTarget:  *launchFlag,
+		OpenTerminal:  *openTerminalFlag,
+		Terminal:      termApp,
 	})
 	if err != nil {
 		return err
@@ -343,6 +352,9 @@ func runHandoff(reg *adapter.Registry, args []string, stdout, stderr io.Writer) 
 	}
 	if deliveryRes.WrittenFilePath != "" {
 		fmt.Fprintf(stdout, "File written: %s\n", deliveryRes.WrittenFilePath)
+	}
+	if deliveryRes.OpenedTerminal != "" {
+		fmt.Fprintf(stdout, "Terminal launched: %s\n", deliveryRes.OpenedTerminal)
 	}
 	for _, n := range deliveryRes.Notes {
 		fmt.Fprintf(stdout, "Note: %s\n", n)

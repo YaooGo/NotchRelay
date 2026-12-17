@@ -18,6 +18,11 @@ final class CoreBridge: ObservableObject {
             Task { await refresh() }
         }
     }
+    @Published var launchInTerminal: Bool = UserDefaults.standard.bool(forKey: "notchrelay.launchInTerminal") {
+        didSet {
+            UserDefaults.standard.set(launchInTerminal, forKey: "notchrelay.launchInTerminal")
+        }
+    }
 
     private var pollTimer: Timer?
     private var toastDismissTask: Task<Void, Never>?
@@ -104,7 +109,9 @@ final class CoreBridge: ObservableObject {
         }
     }
 
-    func triggerHandoff(from source: AgentKind?, to target: AgentKind?) async {
+    func triggerHandoff(from source: AgentKind?, to target: AgentKind?, openTerminalOverride: Bool? = nil) async {
+        let shouldOpenTerminal = (openTerminalOverride ?? launchInTerminal) && (target == .codex || target == .claude)
+
         if demoMode {
             let fromName = source?.displayName ?? report?.activeSession?.agent.displayName ?? "Antigravity"
             let toName = target?.displayName ?? "Clipboard"
@@ -119,7 +126,11 @@ final class CoreBridge: ObservableObject {
             """
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(sample, forType: .string)
-            showToast("Copied demo handoff: \(source?.shortLabel ?? "Active") → \(target?.shortLabel ?? "Clipboard")")
+            if shouldOpenTerminal, let target {
+                showToast("Demo: copied & would launch \(target.shortLabel) in Terminal")
+            } else {
+                showToast("Copied demo handoff: \(source?.shortLabel ?? "Active") → \(target?.shortLabel ?? "Clipboard")")
+            }
             return
         }
 
@@ -135,10 +146,15 @@ final class CoreBridge: ObservableObject {
         if let target {
             args += ["--to", target.rawValue]
         }
+        if shouldOpenTerminal {
+            args += ["--open-terminal", "--terminal", "auto"]
+        }
 
         do {
             _ = try await Self.runProcess(executable: binary, arguments: args)
-            if let source, let target {
+            if shouldOpenTerminal, let target {
+                showToast("Launched \(target.shortLabel) in Terminal (+ copied)")
+            } else if let source, let target {
                 showToast("Copied \(source.shortLabel) → \(target.shortLabel) handoff")
             } else {
                 showToast("Copied active session handoff to clipboard")

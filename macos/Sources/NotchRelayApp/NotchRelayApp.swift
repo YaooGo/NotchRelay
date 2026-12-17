@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private var statusMenu: NSMenu?
     private var tuckMenuItem: NSMenuItem?
+    private var launchTerminalMenuItem: NSMenuItem?
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -42,7 +43,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let menu = NSMenu()
         menu.delegate = self
-        menu.addItem(withTitle: "NotchRelay v0.1.0", action: nil, keyEquivalent: "")
+        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.2.0"
+        menu.addItem(withTitle: "NotchRelay v\(appVersion)", action: nil, keyEquivalent: "")
         menu.addItem(.separator())
 
         let toggleHUD = NSMenuItem(title: "Show / Hide HUD", action: #selector(toggleHUDAction), keyEquivalent: "h")
@@ -77,6 +79,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let handoffItem = NSMenuItem(title: "Copy Active Handoff", action: #selector(copyActiveAction), keyEquivalent: "c")
         handoffItem.target = self
         menu.addItem(handoffItem)
+
+        let launchTermItem = NSMenuItem(title: "Launch Handoff in Terminal", action: #selector(toggleLaunchTerminalAction), keyEquivalent: "l")
+        launchTermItem.target = self
+        menu.addItem(launchTermItem)
+        self.launchTerminalMenuItem = launchTermItem
 
         menu.addItem(.separator())
 
@@ -151,6 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) {
         tuckMenuItem?.state = notchController.isTuckedInMenuBar ? .on : .off
+        launchTerminalMenuItem?.state = bridge.launchInTerminal ? .on : .off
     }
 
     @objc private func toggleHUDAction() {
@@ -188,7 +196,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func copyActiveAction() {
-        Task { await bridge.triggerHandoff(from: nil, to: nil) }
+        Task { await bridge.triggerHandoff(from: nil, to: nil, openTerminalOverride: false) }
+    }
+
+    @objc private func toggleLaunchTerminalAction() {
+        bridge.launchInTerminal.toggle()
+        bridge.showToast(bridge.launchInTerminal ? "Handoff will launch Terminal" : "Handoff set to clipboard only")
     }
 
     @objc private func quitAction() {
