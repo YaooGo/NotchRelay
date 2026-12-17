@@ -22,11 +22,21 @@ struct NotchView: View {
         bridge.report?.agents ?? []
     }
 
-    /// Agents with a detected local subscription; falls back to the full list so
-    /// the pill never renders empty while usage is loading or when nothing is found.
-    private var collapsedAgents: [UsageSummary] {
-        let available = allAgents.filter(\.available)
-        return available.isEmpty ? allAgents : available
+    private func percent(for agent: AgentKind) -> Double {
+        guard let summary = allAgents.first(where: { $0.agent == agent }), summary.available else {
+            return 0
+        }
+        return min(max(summary.budgetUsedPercent, 0), 100)
+    }
+
+    private var orbTooltip: String {
+        let parts = AgentKind.allCases.map { agent -> String in
+            if let summary = allAgents.first(where: { $0.agent == agent }), summary.available {
+                return String(format: "%@ %.0f%%", agent.shortLabel, min(max(summary.budgetUsedPercent, 0), 100))
+            }
+            return "\(agent.shortLabel) –"
+        }
+        return parts.joined(separator: " · ") + "  (Hover to expand · Drag to move)"
     }
     
     var body: some View {
@@ -54,92 +64,111 @@ struct NotchView: View {
         }
     }
 
-    // MARK: - Collapsed pill (all available subscriptions at a glance)
+    // MARK: - Collapsed orb (Apple Watch concentric triple-ring frosted glass)
 
     private var collapsedGlassPill: some View {
-        HStack(spacing: 7) {
-            if collapsedAgents.isEmpty {
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(activeAgent.accentColor)
-                        .frame(width: 7, height: 7)
-                    Text(activeAgent.shortLabel)
-                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.95))
-                }
-            } else {
-                ForEach(Array(collapsedAgents.enumerated()), id: \.element.id) { index, summary in
-                    if index > 0 {
-                        Rectangle()
-                            .fill(Color.white.opacity(0.16))
-                            .frame(width: 0.75, height: 12)
-                    }
-                    collapsedAgentChip(summary)
-                }
-            }
+        let orbSize = controller.collapsedSize.width
 
-            Spacer(minLength: 2)
+        return ZStack {
+            // Smoked frosted-glass circle that stays crisp on both white and dark screens.
+            VisualEffectView(material: .hudWindow, blendingMode: .behindWindow, cornerRadius: orbSize / 2)
+            Color(red: 0.05, green: 0.06, blue: 0.09).opacity(0.54)
+            LinearGradient(
+                colors: [
+                    Color.white.opacity(0.18),
+                    Color.clear,
+                    Color.black.opacity(0.20)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
 
-            Image(systemName: "line.3.horizontal")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.42))
-        }
-        .padding(.horizontal, 12)
-        .frame(width: controller.collapsedSize.width, height: controller.collapsedSize.height)
-        .background {
-            ZStack {
-                GlassSurface(cornerRadius: 17, tint: Color.black.opacity(0.18))
-                WindowDragArea {
-                    controller.toggleExpanded()
-                }
+            // Concentric rings: Outer = AGY (Blue), Middle = Codex (Emerald), Inner = Claude (Coral).
+            concentricRing(
+                diameter: 35.5,
+                lineWidth: 3.3,
+                percent: percent(for: .agy),
+                colors: [Color(red: 0.35, green: 0.72, blue: 1.0), Color(red: 0.45, green: 0.88, blue: 0.98)],
+                trackColor: Color(red: 0.35, green: 0.72, blue: 1.0).opacity(0.20)
+            )
+            concentricRing(
+                diameter: 25.5,
+                lineWidth: 3.3,
+                percent: percent(for: .codex),
+                colors: [Color(red: 0.20, green: 0.84, blue: 0.56), Color(red: 0.42, green: 0.94, blue: 0.74)],
+                trackColor: Color(red: 0.20, green: 0.84, blue: 0.56).opacity(0.20)
+            )
+            concentricRing(
+                diameter: 15.5,
+                lineWidth: 3.3,
+                percent: percent(for: .claude),
+                colors: [Color(red: 0.98, green: 0.62, blue: 0.34), Color(red: 1.0, green: 0.76, blue: 0.46)],
+                trackColor: Color(red: 0.98, green: 0.62, blue: 0.34).opacity(0.20)
+            )
+
+            // Tiny center dot indicating the currently active agent.
+            Circle()
+                .fill(activeAgent.accentColor)
+                .frame(width: 4, height: 4)
+                .shadow(color: activeAgent.accentColor.opacity(0.85), radius: 2.5)
+
+            // Supports both smooth dragging anywhere on screen and click-to-expand.
+            WindowDragArea {
+                controller.toggleExpanded()
             }
         }
-        .clipShape(Capsule())
+        .frame(width: orbSize, height: orbSize)
+        .clipShape(Circle())
         .overlay(
-            Capsule()
+            Circle()
                 .strokeBorder(
                     LinearGradient(
-                        colors: [Color.white.opacity(0.42), Color.white.opacity(0.10)],
-                        startPoint: .top,
-                        endPoint: .bottom
+                        colors: [
+                            Color.white.opacity(0.45),
+                            Color.white.opacity(0.14),
+                            Color.white.opacity(0.06)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
                     ),
                     lineWidth: 0.9
                 )
         )
-        .contentShape(Capsule())
+        .contentShape(Circle())
+        .help(orbTooltip)
     }
 
-    private func collapsedAgentChip(_ summary: UsageSummary) -> some View {
-        let isActive = summary.agent == activeAgent
-        let pct = min(max(summary.budgetUsedPercent, 0), 100)
-        let unavailable = !summary.available
+    private func concentricRing(
+        diameter: CGFloat,
+        lineWidth: CGFloat,
+        percent: Double,
+        colors: [Color],
+        trackColor: Color
+    ) -> some View {
+        let clamped = min(max(percent, 0), 100)
+        let trimEnd = clamped > 0 ? max(0.03, clamped / 100.0) : 0
 
-        return HStack(spacing: 4) {
+        return ZStack {
             Circle()
-                .fill(unavailable ? Color.white.opacity(0.25) : summary.agent.accentColor)
-                .frame(width: 6.5, height: 6.5)
-                .shadow(
-                    color: summary.agent.accentColor.opacity(isActive ? 0.8 : 0.3),
-                    radius: isActive ? 3 : 1.5
-                )
-            Text(summary.agent.shortLabel)
-                .font(.system(size: 10.5, weight: isActive ? .bold : .semibold, design: .rounded))
-                .foregroundStyle(.white.opacity(isActive ? 0.97 : 0.76))
-            Text(unavailable ? "–" : String(format: "%.0f%%", pct))
-                .font(.system(size: 10.5, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(
-                    unavailable
-                        ? .white.opacity(0.4)
-                        : (pct >= 92 ? Color(red: 1.0, green: 0.60, blue: 0.54) : .white.opacity(isActive ? 0.94 : 0.74))
-                )
+                .stroke(trackColor, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+
+            if trimEnd > 0 {
+                Circle()
+                    .trim(from: 0, to: trimEnd)
+                    .stroke(
+                        AngularGradient(
+                            gradient: Gradient(colors: colors + [colors[0]]),
+                            center: .center,
+                            startAngle: .degrees(0),
+                            endAngle: .degrees(360)
+                        ),
+                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+                    .shadow(color: colors[0].opacity(0.45), radius: 2)
+            }
         }
-        .padding(.horizontal, 4)
-        .padding(.vertical, 2)
-        .background(
-            isActive ? Color.white.opacity(0.10) : Color.clear,
-            in: Capsule()
-        )
+        .frame(width: diameter, height: diameter)
     }
 
     // MARK: - Expanded Dynamic Island card
@@ -300,22 +329,11 @@ struct NotchView: View {
         .fixedSize(horizontal: false, vertical: true)
         .background {
             ZStack {
-                GlassSurface(cornerRadius: 22, tint: Color.black.opacity(0.16))
+                GlassSurface(cornerRadius: 22, tint: Color(red: 0.05, green: 0.06, blue: 0.09).opacity(0.44))
                 WindowDragArea()
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [Color.white.opacity(0.46), Color.white.opacity(0.12), Color.white.opacity(0.05)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1.0
-                )
-        )
         .background(
             GeometryReader { geo in
                 Color.clear.preference(key: HUDExpandedHeightKey.self, value: geo.size.height)
