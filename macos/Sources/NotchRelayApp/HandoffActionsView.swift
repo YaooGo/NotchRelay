@@ -2,14 +2,20 @@ import AppKit
 import SwiftUI
 
 struct HandoffActionsView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var bridge: CoreBridge
+    var compact: Bool = false
+
+    private var availableKinds: Set<AgentKind> {
+        Set((bridge.report?.agents ?? []).filter(\.available).map(\.agent))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Text("QUICK HANDOFF")
-                    .font(.system(size: 9, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.48))
+                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(ThemePalette.tertiaryText(colorScheme))
                     .tracking(0.9)
 
                 Spacer()
@@ -17,45 +23,64 @@ struct HandoffActionsView: View {
                 modeToggle
             }
 
-            HStack(spacing: 6) {
-                actionButton(
-                    title: "AGY → Codex",
-                    color: AgentKind.codex.accentColor,
-                    supportsTerminal: true
-                ) {
-                    let invert = NSEvent.modifierFlags.contains(.option)
-                    let openTerm = invert ? !bridge.launchInTerminal : bridge.launchInTerminal
-                    Task { await bridge.triggerHandoff(from: .agy, to: .codex, openTerminalOverride: openTerm) }
+            if compact {
+                HStack(spacing: 6) {
+                    actionButton(
+                        title: "AGY → Codex",
+                        accent: ThemePalette.skyBlue,
+                        supportsTerminal: true
+                    ) {
+                        trigger(.agy, to: .codex)
+                    }
+                    actionButton(
+                        title: "Codex → Claude",
+                        accent: ThemePalette.hotPink,
+                        supportsTerminal: true
+                    ) {
+                        trigger(.codex, to: .claude)
+                    }
+                    actionButton(
+                        title: "Copy",
+                        systemIcon: "doc.on.doc",
+                        accent: ThemePalette.primaryText(colorScheme),
+                        supportsTerminal: false
+                    ) {
+                        Task { await bridge.triggerHandoff(from: nil, to: nil, openTerminalOverride: false) }
+                    }
                 }
-                actionButton(
-                    title: "Codex → Claude",
-                    color: AgentKind.claude.accentColor,
-                    supportsTerminal: true
-                ) {
-                    let invert = NSEvent.modifierFlags.contains(.option)
-                    let openTerm = invert ? !bridge.launchInTerminal : bridge.launchInTerminal
-                    Task { await bridge.triggerHandoff(from: .codex, to: .claude, openTerminalOverride: openTerm) }
-                }
-            }
-
-            HStack(spacing: 6) {
-                actionButton(
-                    title: "Claude → AGY",
-                    color: AgentKind.agy.accentColor,
-                    supportsTerminal: false
-                ) {
-                    Task { await bridge.triggerHandoff(from: .claude, to: .agy, openTerminalOverride: false) }
-                }
-                actionButton(
-                    title: "Copy Active",
-                    systemIcon: "doc.on.doc",
-                    color: Color.white.opacity(0.85),
-                    supportsTerminal: false
-                ) {
-                    Task { await bridge.triggerHandoff(from: nil, to: nil, openTerminalOverride: false) }
+            } else {
+                HStack(spacing: 6) {
+                    actionButton(
+                        title: "AGY → Codex",
+                        accent: ThemePalette.skyBlue,
+                        supportsTerminal: true
+                    ) {
+                        trigger(.agy, to: .codex)
+                    }
+                    actionButton(
+                        title: "Codex → Claude",
+                        accent: ThemePalette.hotPink,
+                        supportsTerminal: true
+                    ) {
+                        trigger(.codex, to: .claude)
+                    }
+                    actionButton(
+                        title: "Copy Active",
+                        systemIcon: "doc.on.doc",
+                        accent: ThemePalette.primaryText(colorScheme),
+                        supportsTerminal: false
+                    ) {
+                        Task { await bridge.triggerHandoff(from: nil, to: nil, openTerminalOverride: false) }
+                    }
                 }
             }
         }
+    }
+
+    private func trigger(_ source: AgentKind, to target: AgentKind) {
+        let invert = NSEvent.modifierFlags.contains(.option)
+        let openTerm = invert ? !bridge.launchInTerminal : bridge.launchInTerminal
+        Task { await bridge.triggerHandoff(from: source, to: target, openTerminalOverride: openTerm) }
     }
 
     private var modeToggle: some View {
@@ -72,7 +97,8 @@ struct HandoffActionsView: View {
             }
         }
         .padding(2)
-        .background(Color.white.opacity(0.10), in: Capsule())
+        .background(ThemePalette.chipFill(colorScheme), in: Capsule())
+        .overlay(Capsule().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.6))
         .help("Copy to clipboard only, or launch Codex / Claude directly in Terminal / iTerm2 (⌥Click inverts)")
     }
 
@@ -84,10 +110,19 @@ struct HandoffActionsView: View {
                 Text(label)
                     .font(.system(size: 9, weight: active ? .bold : .medium))
             }
-            .foregroundStyle(active ? .black : .white.opacity(0.68))
+            .foregroundStyle(active ? ThemePalette.iceWhite : ThemePalette.secondaryText(colorScheme))
             .padding(.horizontal, 6)
             .padding(.vertical, 2.5)
-            .background(active ? Color.white.opacity(0.92) : Color.clear, in: Capsule())
+            .background(
+                active
+                    ? LinearGradient(
+                        colors: [ThemePalette.skyBlue, ThemePalette.skyBlue.opacity(0.85)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    : LinearGradient(colors: [.clear, .clear], startPoint: .leading, endPoint: .trailing),
+                in: Capsule()
+            )
         }
         .buttonStyle(.plain)
     }
@@ -95,38 +130,38 @@ struct HandoffActionsView: View {
     private func actionButton(
         title: String,
         systemIcon: String? = nil,
-        color: Color,
+        accent: Color,
         supportsTerminal: Bool,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 5) {
+            HStack(spacing: 4.5) {
                 if let systemIcon {
                     Image(systemName: systemIcon)
                         .font(.system(size: 9.5, weight: .semibold))
-                        .foregroundStyle(color)
+                        .foregroundStyle(accent.opacity(0.85))
                 } else {
                     Circle()
-                        .fill(color)
+                        .fill(accent)
                         .frame(width: 5.5, height: 5.5)
                 }
                 Text(title)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.94))
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(ThemePalette.primaryText(colorScheme))
                     .lineLimit(1)
                 if supportsTerminal && bridge.launchInTerminal {
                     Image(systemName: "terminal")
                         .font(.system(size: 8.5, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.62))
+                        .foregroundStyle(ThemePalette.secondaryText(colorScheme))
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 6.5)
-            .padding(.horizontal, 8)
-            .background(Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding(.vertical, 6)
+            .padding(.horizontal, 7)
+            .background(ThemePalette.chipFill(colorScheme), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.7)
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.7)
             )
         }
         .buttonStyle(.plain)
