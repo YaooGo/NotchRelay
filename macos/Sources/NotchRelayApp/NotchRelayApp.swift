@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusMenu: NSMenu?
     private var tuckMenuItem: NSMenuItem?
     private var launchTerminalMenuItem: NSMenuItem?
+    private var layoutMenuItems: [HUDLayoutMode: NSMenuItem] = [:]
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -43,8 +44,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let menu = NSMenu()
         menu.delegate = self
-        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.2.0"
+        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.0"
         menu.addItem(withTitle: "NotchRelay v\(appVersion)", action: nil, keyEquivalent: "")
+        menu.addItem(.separator())
+
+        // Layout Mode Switcher
+        let islandItem = NSMenuItem(title: "Dynamic Island (Water Drop)", action: #selector(selectDynamicIslandAction), keyEquivalent: "1")
+        islandItem.target = self
+        menu.addItem(islandItem)
+        layoutMenuItems[.dynamicIsland] = islandItem
+
+        let horizItem = NSMenuItem(title: "Horizontal Glass Bar", action: #selector(selectHorizontalAction), keyEquivalent: "2")
+        horizItem.target = self
+        menu.addItem(horizItem)
+        layoutMenuItems[.horizontal] = horizItem
+
+        let vertItem = NSMenuItem(title: "Vertical Glass Dock", action: #selector(selectVerticalAction), keyEquivalent: "3")
+        vertItem.target = self
+        menu.addItem(vertItem)
+        layoutMenuItems[.vertical] = vertItem
+
         menu.addItem(.separator())
 
         let toggleHUD = NSMenuItem(title: "Show / Hide HUD", action: #selector(toggleHUDAction), keyEquivalent: "h")
@@ -56,11 +75,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(tuckHUD)
         self.tuckMenuItem = tuckHUD
 
-        let pinHUD = NSMenuItem(title: "Pin / Unpin Expanded HUD", action: #selector(togglePinAction), keyEquivalent: "p")
+        let pinHUD = NSMenuItem(title: "Pin / Unpin Dynamic Island", action: #selector(togglePinAction), keyEquivalent: "p")
         pinHUD.target = self
         menu.addItem(pinHUD)
 
-        let resetPos = NSMenuItem(title: "Reset Position to Top Center", action: #selector(resetPositionAction), keyEquivalent: "0")
+        let resetPos = NSMenuItem(title: "Reset Position", action: #selector(resetPositionAction), keyEquivalent: "0")
         resetPos.target = self
         menu.addItem(resetPos)
 
@@ -114,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// When tucked, the status item shows a compact quota summary for every available
-    /// subscription (e.g. "AGY 26% · Codex 62% · Claude 26%"); otherwise it stays icon-only.
+    /// subscription (e.g. "AGY 32% · Codex 66%"); otherwise it stays icon-only.
     private func updateStatusItem(_ report: UsageReport?) {
         guard let button = statusItem?.button else { return }
         if let symbol = NSImage(systemSymbolName: "arrow.left.arrow.right.circle.fill", accessibilityDescription: "NotchRelay") {
@@ -125,12 +144,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         guard notchController.isTuckedInMenuBar else {
             button.title = ""
-            button.toolTip = "NotchRelay — click to expand HUD, right-click for menu"
+            button.toolTip = "NotchRelay — click to expand HUD, right-click for layouts & menu"
             return
         }
 
         let parts = (report?.agents ?? []).filter(\.available).map { summary in
-            String(format: "%@ %.0f%%", summary.agent.shortLabel, min(max(summary.budgetUsedPercent, 0), 100))
+            let pct = summary.rateLimitPrimary?.usedPercent ?? summary.budgetUsedPercent
+            return String(format: "%@ %.0f%%", summary.agent.shortLabel, min(max(pct, 0), 100))
         }
         button.title = parts.isEmpty ? "NotchRelay" : parts.joined(separator: " · ")
         button.font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
@@ -144,8 +164,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             showStatusMenu()
         } else if notchController.isTuckedInMenuBar {
             notchController.untuckAndExpand()
-        } else {
+        } else if notchController.layoutMode == .dynamicIsland {
             notchController.toggleExpanded()
+        } else {
+            notchController.setVisible(!notchController.isVisible)
         }
     }
 
@@ -159,6 +181,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         tuckMenuItem?.state = notchController.isTuckedInMenuBar ? .on : .off
         launchTerminalMenuItem?.state = bridge.launchInTerminal ? .on : .off
+        for (mode, item) in layoutMenuItems {
+            item.state = (notchController.layoutMode == mode) ? .on : .off
+        }
+    }
+
+    @objc private func selectDynamicIslandAction() {
+        notchController.setLayoutMode(.dynamicIsland)
+    }
+
+    @objc private func selectHorizontalAction() {
+        notchController.setLayoutMode(.horizontal)
+    }
+
+    @objc private func selectVerticalAction() {
+        notchController.setLayoutMode(.vertical)
     }
 
     @objc private func toggleHUDAction() {
@@ -172,7 +209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleTuckAction() {
         let willTuck = !notchController.isTuckedInMenuBar
         notchController.setTucked(willTuck)
-        if !willTuck {
+        if !willTuck && notchController.layoutMode == .dynamicIsland {
             notchController.expand()
         }
     }
@@ -183,7 +220,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func resetPositionAction() {
         notchController.resetPosition()
-        bridge.showToast("Position reset to top center")
+        bridge.showToast("HUD position reset")
     }
 
     @objc private func refreshAction() {

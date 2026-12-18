@@ -26,9 +26,9 @@ enum AgentKind: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var accentColor: Color {
         switch self {
-        case .agy: return Color(red: 0.32, green: 0.68, blue: 1.0)     // Sky Blue
-        case .codex: return Color(red: 0.22, green: 0.86, blue: 0.56)   // Emerald
-        case .claude: return Color(red: 0.98, green: 0.56, blue: 0.30)  // Warm Coral
+        case .agy: return ThemePalette.skyBlue
+        case .codex: return Color(red: 0.07, green: 0.66, blue: 0.86)
+        case .claude: return ThemePalette.hotPink
         }
     }
 }
@@ -145,8 +145,12 @@ enum Formatters {
         guard let date else { return nil }
         let seconds = Int(date.timeIntervalSinceNow)
         if seconds <= 0 { return "resetting" }
-        let hours = seconds / 3600
+        let days = seconds / 86400
+        let hours = (seconds % 86400) / 3600
         let mins = (seconds % 3600) / 60
+        if days > 0 {
+            return "\(days)d \(hours)h"
+        }
         if hours > 0 {
             return "\(hours)h \(mins)m"
         }
