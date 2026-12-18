@@ -8,7 +8,7 @@ final class CoreBridge: ObservableObject {
     @Published var isRefreshing = false
     @Published var lastError: String?
     @Published var toastMessage: String?
-    @Published var demoMode = false {
+    @Published var demoMode: Bool = ProcessInfo.processInfo.environment["NOTCHRELAY_DEMO"] == "1" {
         didSet {
             Task { await refresh() }
         }

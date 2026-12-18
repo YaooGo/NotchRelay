@@ -1,7 +1,10 @@
-.PHONY: help build-core test-core build-macos app dmg run-app clean
+.PHONY: help dev dev-demo verify build-core test-core build-macos app dmg run-app clean
 
 help:
 	@echo "NotchRelay build targets:"
+	@echo "  make dev          Fast rebuild and relaunch NotchRelay.app (2-3s UI reload)"
+	@echo "  make dev-demo     Fast rebuild and launch NotchRelay.app in Demo Mode"
+	@echo "  make verify       Full pre-PR check (Go tests + CLI smoke + macOS release build)"
 	@echo "  make build-core   Build Go CLI binary to dist/notchrelay"
 	@echo "  make test-core    Run go vet and go test -race on core/"
 	@echo "  make build-macos  Build macOS SwiftUI Notch app binary"
@@ -9,6 +12,15 @@ help:
 	@echo "  make dmg          Build drag-to-Applications macOS installer (.dmg)"
 	@echo "  make run-app      Build and open dist/NotchRelay.app"
 	@echo "  make clean        Remove build artifacts"
+
+dev:
+	./scripts/dev.sh app
+
+dev-demo:
+	./scripts/dev.sh demo
+
+verify:
+	./scripts/dev.sh all
 
 build-core:
 	@mkdir -p dist
