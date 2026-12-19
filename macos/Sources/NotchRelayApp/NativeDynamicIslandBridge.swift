@@ -178,7 +178,7 @@ final class NativeDynamicIslandBridge {
         attempt: Int,
         previousApp: NSRunningApplication?
     ) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + (attempt == 0 ? 0.14 : 0.20)) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + (attempt == 0 ? 0.06 : 0.16)) { [weak self] in
             guard let self else { return }
             do {
                 let activity = try Activity<NotchRelayIslandAttributes>.request(

@@ -68,33 +68,31 @@ struct NotchView: View {
             let cutout = controller.cutout
             let targetTopY = controller.dropletCardEndTopY
 
-            let cardT = min(max((p - 0.36) / 0.58, 0), 1)
-            let cardEase = 1.0 - pow(1.0 - cardT, 2.5)
-            let settleOvershoot = sin(cardT * .pi) * 0.016
-            let cardScaleX = 0.56 + 0.44 * cardEase + settleOvershoot
-            let cardScaleY = 0.38 + 0.62 * cardEase + settleOvershoot
-            let cardOffsetY = -(1.0 - cardEase) * 38.0
-            let cardOpacity = Double(min(max((p - 0.40) / 0.38, 0), 1))
-            let cardBlur = (1.0 - cardEase) * 6.0
+            let cardT = min(max((p - 0.28) / 0.66, 0), 1)
+            let cardEase = 1.0 - pow(1.0 - cardT, 3.0)
+            let settleOvershoot = sin(cardT * .pi) * 0.010
+            let cardScaleX = 0.62 + 0.38 * cardEase + settleOvershoot
+            let cardScaleY = 0.46 + 0.54 * cardEase + settleOvershoot
+            let cardOffsetY = -(1.0 - cardEase) * 32.0
+            let cardOpacity = Double(min(max((p - 0.26) / 0.34, 0), 1))
 
             ZStack(alignment: .top) {
-                // Layer 1: Horizontal Liquid Glass Card blooming seamlessly out of (or retracting into) the droplet
-                if p > 0.32 {
-                    horizontalGlassCard
-                        .padding(.top, targetTopY)
-                        .scaleEffect(x: cardScaleX, y: cardScaleY, anchor: .top)
-                        .offset(y: cardOffsetY)
-                        .opacity(cardOpacity)
-                        .blur(radius: cardBlur)
-                        .allowsHitTesting(false)
-                        .shadow(
-                            color: colorScheme == .dark
-                                ? Color.black.opacity(0.36 * cardOpacity)
-                                : ThemePalette.skyBlue.opacity(0.18 * cardOpacity),
-                            radius: 22,
-                            y: 11
-                        )
-                }
+                // Layer 1: Always keep the Horizontal Liquid Glass Card mounted during transition
+                // (pure GPU transform + opacity, no mid-flight NSVisualEffectView mount or .blur()
+                // thrashing) so opening & closing stay locked at a silky 120fps.
+                horizontalGlassCard
+                    .padding(.top, targetTopY)
+                    .scaleEffect(x: cardScaleX, y: cardScaleY, anchor: .top)
+                    .offset(y: cardOffsetY)
+                    .opacity(cardOpacity)
+                    .allowsHitTesting(false)
+                    .shadow(
+                        color: colorScheme == .dark
+                            ? Color.black.opacity(0.32 * cardOpacity)
+                            : ThemePalette.skyBlue.opacity(0.16 * cardOpacity),
+                        radius: 20,
+                        y: 10
+                    )
 
                 // Layer 2: 120Hz GPU Metaball Liquid Droplet pulling out from underneath the hardware Dynamic Island
                 LiquidDropletMorphLayer(
@@ -115,16 +113,14 @@ struct NotchView: View {
             let p = controller.currentDropletProgress(at: timeline.date)
             let cutout = controller.cutout
 
-            // Card materializes smoothly out of the blooming liquid droplet (p in 0.40 ... 1.00).
-            let cardT = min(max((p - 0.38) / 0.56, 0), 1)
-            let cardEase = 1.0 - pow(1.0 - cardT, 2.5)
-            // Subtle organic overshoot right as the glass card lands.
-            let settleOvershoot = sin(cardT * .pi) * 0.018
-            let cardScaleX = 0.54 + 0.46 * cardEase + settleOvershoot
-            let cardScaleY = 0.36 + 0.64 * cardEase + settleOvershoot
-            let cardOffsetY = -(1.0 - cardEase) * 34.0
-            let cardOpacity = Double(min(max((p - 0.42) / 0.38, 0), 1))
-            let cardBlur = (1.0 - cardEase) * 6.0
+            // Card materializes smoothly out of the blooming liquid droplet (p in 0.28 ... 1.00).
+            let cardT = min(max((p - 0.28) / 0.66, 0), 1)
+            let cardEase = 1.0 - pow(1.0 - cardT, 3.0)
+            let settleOvershoot = sin(cardT * .pi) * 0.012
+            let cardScaleX = 0.60 + 0.40 * cardEase + settleOvershoot
+            let cardScaleY = 0.44 + 0.56 * cardEase + settleOvershoot
+            let cardOffsetY = -(1.0 - cardEase) * 30.0
+            let cardOpacity = Double(min(max((p - 0.26) / 0.34, 0), 1))
 
             // Subtle elastic stretch on the black pill while the droplet pulls away from its underside.
             let pillStretch = sin(min(p * 1.6, 1.0) * .pi) * 0.055
@@ -132,13 +128,12 @@ struct NotchView: View {
 
             ZStack(alignment: .top) {
                 // Layer 1 (Bottom): Airy Apple Liquid Glass HUD card emerging below the black pill.
-                if p > 0.34 {
+                if p > 0.01 || controller.isExpanded {
                     dynamicIslandGlassCard
                         .padding(.top, cutout.expandedCardTopY)
                         .scaleEffect(x: cardScaleX, y: cardScaleY, anchor: .top)
                         .offset(y: cardOffsetY)
                         .opacity(cardOpacity)
-                        .blur(radius: cardBlur)
                         .allowsHitTesting(controller.isExpanded && p > 0.72)
                         .shadow(
                             color: colorScheme == .dark

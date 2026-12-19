@@ -79,6 +79,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         if notchController.layoutMode == .dynamicIsland {
             notchController.setLayoutMode(.horizontal)
+        } else if notchController.layoutMode == .horizontal && notchController.isVisible {
+            notchController.setLayoutMode(.dynamicIsland)
         } else {
             notchController.setVisible(true)
         }
@@ -275,7 +277,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 guard let self else { return }
                 self.syncNativeDynamicIsland()
                 if mode != .dynamicIsland {
-                    Task { await self.bridge.refresh() }
+                    // Wait until the 120Hz droplet animation lands before spawning a CLI refresh
+                    // so the transition stays completely hitch-free.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { [weak self] in
+                        guard let self, self.notchController.layoutMode != .dynamicIsland else { return }
+                        Task { await self.bridge.refresh() }
+                    }
                 }
             }
             .store(in: &cancellables)
@@ -310,6 +317,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func syncNativeDynamicIsland() {
         guard NativeDynamicIslandBridge.shared.isSupported else { return }
+        // End the native Dynamic Island Live Activity while the large floating HUD is open
+        // so the expanded Dynamic Island popover never overlaps the Horizontal Glass Card.
+        // While pulling back into the island, defer re-creating the Live Activity until the
+        // 120Hz droplet finishes so the retraction stays completely hitch-free.
         if notchController.layoutMode == .dynamicIsland && !notchController.isTuckedInMenuBar {
             guard notchController.dropletTransition != .pullingToIsland else { return }
             NativeDynamicIslandBridge.shared.sync(
