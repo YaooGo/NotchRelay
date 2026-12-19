@@ -366,8 +366,7 @@ struct NotchRelayLiveActivityWidget: Widget {
                         .shadow(color: ringColor.opacity(0.65), radius: 5)
                 }
 
-                Image(systemName: symbolFor(agentRaw: gauge.agentRaw))
-                    .font(.system(size: compact ? 13 : 15, weight: .medium))
+                agentEmblem(agentRaw: gauge.agentRaw, size: compact ? 14 : 16)
                     .foregroundStyle(iceWhite.opacity(0.95))
                     .offset(y: -2)
 
@@ -494,11 +493,22 @@ struct NotchRelayLiveActivityWidget: Widget {
                 .stroke(color, style: StrokeStyle(lineWidth: 2.1, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .padding(1.5)
-            Image(systemName: symbolFor(agentRaw: agentRaw))
-                .font(.system(size: 7.5, weight: .semibold))
+            agentEmblem(agentRaw: agentRaw, size: 9.5)
                 .foregroundStyle(iceWhite)
         }
         .frame(width: 21, height: 21)
+    }
+
+    @ViewBuilder
+    private func agentEmblem(agentRaw: String, size: CGFloat) -> some View {
+        if agentRaw == "codex" {
+            IslandOpenAIBlossomShape()
+                .stroke(style: StrokeStyle(lineWidth: max(1.0, size * 0.088), lineCap: .round, lineJoin: .round))
+                .frame(width: size, height: size)
+        } else {
+            Image(systemName: symbolFor(agentRaw: agentRaw))
+                .font(.system(size: size * 0.86, weight: .medium))
+        }
     }
 
     private func symbolFor(agentRaw: String) -> String {
@@ -519,5 +529,53 @@ struct NotchRelayLiveActivityWidget: Widget {
         case "claude": return hotPink
         default: return skyGlow
         }
+    }
+}
+
+/// Exact 6-fold interlocking hexagonal OpenAI blossom mark for the Dynamic Island extension.
+private struct IslandOpenAIBlossomShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let cx = rect.midX
+        let cy = rect.midY
+        let a: CGFloat = 0.22
+        let r: CGFloat = 0.38
+        let yc: CGFloat = 0.42
+        let xc = -a + r
+
+        let c60: CGFloat = 0.5
+        let s60: CGFloat = sqrt(3.0) / 2.0
+        let c1x = xc * c60 + yc * s60
+        let c1y = -xc * s60 + yc * c60
+
+        let dx = c1x - xc
+        let dy = c1y - yc
+        let dist = hypot(dx, dy)
+        let dirAngle = atan2(dy, dx)
+        let halfChordAngle = acos(min(1.0, max(-1.0, dist / (2.0 * r))))
+        let endAngle = dirAngle + halfChordAngle
+
+        let outer = hypot(xc, yc) + r
+        let scale = (min(rect.width, rect.height) * 0.45) / outer
+
+        let cgPath = CGMutablePath()
+        for k in 0..<6 {
+            let ang = -CGFloat(k) * (.pi / 3.0)
+            var t = CGAffineTransform(translationX: cx, y: cy)
+            t = t.scaledBy(x: scale, y: -scale)
+            t = t.rotated(by: ang)
+
+            let sub = CGMutablePath()
+            sub.move(to: CGPoint(x: -a, y: -a / sqrt(3.0)))
+            sub.addLine(to: CGPoint(x: -a, y: yc))
+            sub.addArc(
+                center: CGPoint(x: xc, y: yc),
+                radius: r,
+                startAngle: .pi,
+                endAngle: endAngle,
+                clockwise: true
+            )
+            cgPath.addPath(sub, transform: t)
+        }
+        return Path(cgPath)
     }
 }

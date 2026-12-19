@@ -91,7 +91,7 @@ cat > "$FW_DIR/Versions/A/Resources/Info.plist" <<'PLIST'
     <key>CFBundleShortVersionString</key>
     <string>1.0</string>
     <key>CFBundleVersion</key>
-    <string>7</string>
+    <string>8</string>
 </dict>
 </plist>
 PLIST
@@ -142,7 +142,7 @@ cat > "$APPEX_DIR/Contents/Info.plist" <<'PLIST'
         <string>MacOSX</string>
     </array>
     <key>CFBundleVersion</key>
-    <string>7</string>
+    <string>8</string>
     <key>LSMinimumSystemVersion</key>
     <string>27.3</string>
     <key>NSSupportsLiveActivities</key>

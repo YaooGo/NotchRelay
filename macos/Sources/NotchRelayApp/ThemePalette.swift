@@ -156,7 +156,9 @@ struct AgentBrandIcon: View {
                 .stroke(style: StrokeStyle(lineWidth: max(1.4, size * 0.105), lineCap: .round, lineJoin: .round))
                 .frame(width: size, height: size)
         case .codex:
-            CodexEmblemView(size: size)
+            OpenAIBlossomShape()
+                .stroke(style: StrokeStyle(lineWidth: max(1.15, size * 0.082), lineCap: .round, lineJoin: .round))
+                .frame(width: size, height: size)
         case .claude:
             ClaudeStarburstShape()
                 .stroke(style: StrokeStyle(lineWidth: max(1.5, size * 0.115), lineCap: .round))
@@ -182,22 +184,51 @@ private struct AntigravitySparkleShape: Shape {
     }
 }
 
-private struct CodexEmblemView: View {
-    let size: CGFloat
+/// Exact 6-fold interlocking hexagonal blossom mark for OpenAI / Codex CLI.
+struct OpenAIBlossomShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let cx = rect.midX
+        let cy = rect.midY
+        let a: CGFloat = 0.22
+        let r: CGFloat = 0.38
+        let yc: CGFloat = 0.42
+        let xc = -a + r
 
-    var body: some View {
-        ZStack {
-            Circle()
-                .stroke(lineWidth: max(1.3, size * 0.10))
-                .frame(width: size * 0.44, height: size * 0.44)
-            ForEach(0..<6, id: \.self) { i in
-                Capsule()
-                    .frame(width: max(1.3, size * 0.10), height: size * 0.24)
-                    .offset(y: -size * 0.34)
-                    .rotationEffect(.degrees(Double(i) * 60.0))
-            }
+        let c60: CGFloat = 0.5
+        let s60: CGFloat = sqrt(3.0) / 2.0
+        let c1x = xc * c60 + yc * s60
+        let c1y = -xc * s60 + yc * c60
+
+        let dx = c1x - xc
+        let dy = c1y - yc
+        let dist = hypot(dx, dy)
+        let dirAngle = atan2(dy, dx)
+        let halfChordAngle = acos(min(1.0, max(-1.0, dist / (2.0 * r))))
+        let endAngle = dirAngle + halfChordAngle
+
+        let outer = hypot(xc, yc) + r
+        let scale = (min(rect.width, rect.height) * 0.45) / outer
+
+        let cgPath = CGMutablePath()
+        for k in 0..<6 {
+            let ang = -CGFloat(k) * (.pi / 3.0)
+            var t = CGAffineTransform(translationX: cx, y: cy)
+            t = t.scaledBy(x: scale, y: -scale)
+            t = t.rotated(by: ang)
+
+            let sub = CGMutablePath()
+            sub.move(to: CGPoint(x: -a, y: -a / sqrt(3.0)))
+            sub.addLine(to: CGPoint(x: -a, y: yc))
+            sub.addArc(
+                center: CGPoint(x: xc, y: yc),
+                radius: r,
+                startAngle: .pi,
+                endAngle: endAngle,
+                clockwise: true
+            )
+            cgPath.addPath(sub, transform: t)
         }
-        .frame(width: size, height: size)
+        return Path(cgPath)
     }
 }
 
