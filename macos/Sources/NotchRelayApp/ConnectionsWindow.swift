@@ -416,6 +416,9 @@ struct ConnectionsOnboardingView: View {
     }
 
     private func subtitleText(for provider: ProviderStatus, probing: Bool) -> String {
+        if bridge.activeLoginAgent == provider.agent {
+            return "Finish signing in via your browser — NotchRelay syncs automatically…"
+        }
         if probing {
             return "Detecting local CLI binary and authentication…"
         }
@@ -426,8 +429,7 @@ struct ConnectionsOnboardingView: View {
             return "CLI not found in PATH"
         }
         if !provider.authenticated {
-            let cmd = provider.loginCommand ?? "\(provider.agent.rawValue) login"
-            return "Run `\(cmd)` to authorize real-time quota"
+            return "Sign in with your browser to stream real-time quota"
         }
 
         var parts: [String] = []
@@ -485,7 +487,42 @@ struct ConnectionsOnboardingView: View {
 
     @ViewBuilder
     private func actionButton(for provider: ProviderStatus, probing: Bool) -> some View {
-        if probing {
+        if bridge.activeLoginAgent == provider.agent {
+            HStack(spacing: 5) {
+                ProgressView()
+                    .controlSize(.small)
+
+                if bridge.loginAuthURL != nil {
+                    Button {
+                        bridge.openCapturedLoginURL()
+                    } label: {
+                        Text("Browser")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(ThemePalette.skyBlue)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(ThemePalette.skyBlue.opacity(0.14), in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Re-open the sign-in page in your browser")
+                }
+
+                Button {
+                    bridge.cancelLogin()
+                } label: {
+                    Text("Cancel")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(ThemePalette.chipFill(colorScheme), in: Capsule())
+                        .overlay(Capsule().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.6))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        } else if probing {
             ProgressView()
                 .controlSize(.small)
                 .frame(width: 78)
@@ -504,6 +541,7 @@ struct ConnectionsOnboardingView: View {
                 .padding(.vertical, 6)
                 .background(ThemePalette.chipFill(colorScheme), in: Capsule())
                 .overlay(Capsule().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.7))
+                .contentShape(Capsule())
             }
             .buttonStyle(.plain)
         } else if !provider.authenticated {
@@ -511,8 +549,8 @@ struct ConnectionsOnboardingView: View {
                 bridge.launchLogin(for: provider)
             } label: {
                 HStack(spacing: 4.5) {
-                    Image(systemName: "terminal")
-                        .font(.system(size: 9.5, weight: .bold))
+                    Image(systemName: "arrow.up.right.circle.fill")
+                        .font(.system(size: 10, weight: .bold))
                     Text("Sign In")
                         .font(.system(size: 11, weight: .bold, design: .rounded))
                 }
@@ -520,15 +558,17 @@ struct ConnectionsOnboardingView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6.5)
                 .background(ThemePalette.skyBlue, in: Capsule())
+                .contentShape(Capsule())
             }
             .buttonStyle(.plain)
+            .help("Sign in directly in your browser (no Terminal window)")
         } else {
             Button {
                 bridge.launchLogin(for: provider)
             } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 9.5, weight: .bold))
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.system(size: 9.5, weight: .semibold))
                     Text("Switch")
                         .font(.system(size: 10.5, weight: .semibold))
                 }
@@ -537,9 +577,10 @@ struct ConnectionsOnboardingView: View {
                 .padding(.vertical, 6)
                 .background(ThemePalette.chipFill(colorScheme), in: Capsule())
                 .overlay(Capsule().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.6))
+                .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .help("Open Terminal to re-authenticate or switch accounts (\(provider.loginCommand ?? "login"))")
+            .help("Re-authenticate or switch accounts directly in your browser")
         }
     }
 }
