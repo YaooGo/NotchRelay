@@ -281,7 +281,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         let mode = bridge.quotaDisplayMode
-        let parts = (report?.agents ?? []).filter(\.available).map { summary in
+        let parts = (report?.agents ?? []).filter(\.hasActiveQuota).map { summary in
             let used = summary.rateLimitPrimary?.usedPercent ?? summary.budgetUsedPercent
             let pct = mode.displayPercent(usedPercent: used)
             return String(format: "%@ %.0f%%", summary.agent.shortLabel, pct)

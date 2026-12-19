@@ -152,6 +152,14 @@ struct UsageSummary: Codable, Identifiable, Sendable {
         }
     }
 
+    /// True only when this provider has a real subscription quota (live or demo)
+    /// OR actual local session/token activity in the current rolling window.
+    var hasActiveQuota: Bool {
+        guard available else { return false }
+        if rateLimitPrimary != nil { return true }
+        return sessionCount > 0 || tokens.totalTokens > 0
+    }
+
     var sourceBadgeLabel: String {
         switch quotaSource {
         case "live_cli", "live_rpc", "live_oauth":

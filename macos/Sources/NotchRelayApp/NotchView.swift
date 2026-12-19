@@ -27,7 +27,7 @@ struct NotchView: View {
     }
 
     private var availableAgents: [UsageSummary] {
-        (bridge.report?.agents ?? []).filter(\.available)
+        (bridge.report?.agents ?? []).filter(\.hasActiveQuota)
     }
 
     private var activeSummary: UsageSummary? {

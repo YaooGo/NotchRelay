@@ -16,7 +16,7 @@ struct HandoffActionsView: View {
     }
 
     private var availableKinds: Set<AgentKind> {
-        Set((bridge.report?.agents ?? []).filter(\.available).map(\.agent))
+        Set((bridge.report?.agents ?? []).filter(\.hasActiveQuota).map(\.agent))
     }
 
     private var availableRoutes: [HandoffRoute] {
