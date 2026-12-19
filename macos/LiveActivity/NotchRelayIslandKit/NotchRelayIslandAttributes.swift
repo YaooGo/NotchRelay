@@ -9,6 +9,7 @@ public struct NotchRelayIslandGauge: Codable, Hashable, Identifiable, Sendable {
     public var subtitle: String
     public var percent: Int
     public var isSecondary: Bool
+    public var isWarning: Bool
 
     public init(
         id: String,
@@ -16,7 +17,8 @@ public struct NotchRelayIslandGauge: Codable, Hashable, Identifiable, Sendable {
         title: String,
         subtitle: String,
         percent: Int,
-        isSecondary: Bool = false
+        isSecondary: Bool = false,
+        isWarning: Bool = false
     ) {
         self.id = id
         self.agentRaw = agentRaw
@@ -24,6 +26,7 @@ public struct NotchRelayIslandGauge: Codable, Hashable, Identifiable, Sendable {
         self.subtitle = subtitle
         self.percent = percent
         self.isSecondary = isSecondary
+        self.isWarning = isWarning
     }
 }
 
@@ -35,6 +38,8 @@ public struct NotchRelayIslandAttributes: ActivityAttributes, Sendable {
         public var workspace: String
         public var activeAgentRaw: String
         public var activePercent: Int
+        public var activeIsWarning: Bool
+        public var showsRemaining: Bool
         public var demoMode: Bool
         public var gauges: [NotchRelayIslandGauge]
 
@@ -43,6 +48,8 @@ public struct NotchRelayIslandAttributes: ActivityAttributes, Sendable {
             workspace: String,
             activeAgentRaw: String,
             activePercent: Int,
+            activeIsWarning: Bool = false,
+            showsRemaining: Bool = true,
             demoMode: Bool,
             gauges: [NotchRelayIslandGauge]
         ) {
@@ -50,6 +57,8 @@ public struct NotchRelayIslandAttributes: ActivityAttributes, Sendable {
             self.workspace = workspace
             self.activeAgentRaw = activeAgentRaw
             self.activePercent = activePercent
+            self.activeIsWarning = activeIsWarning
+            self.showsRemaining = showsRemaining
             self.demoMode = demoMode
             self.gauges = gauges
         }

@@ -7,55 +7,73 @@ struct GaugeEntry: Identifiable {
     let agent: AgentKind
     let summary: UsageSummary
     let percent: Double
+    let usedPercent: Double
+    let isWarning: Bool
     let label: String
     let subtitle: String
     let isSecondaryWindow: Bool
 
-    static func build(from summaries: [UsageSummary], windowLabel: String) -> [GaugeEntry] {
+    static func build(
+        from summaries: [UsageSummary],
+        windowLabel: String,
+        displayMode: QuotaDisplayMode = .remaining
+    ) -> [GaugeEntry] {
         var items: [GaugeEntry] = []
         for summary in summaries where summary.available {
             if let primary = summary.rateLimitPrimary {
-                let pLabel = Formatters.windowLabel(minutes: primary.windowMinutes, fallback: windowLabel)
+                let pLabel = primary.label?.isEmpty == false
+                    ? primary.label!
+                    : Formatters.windowLabel(minutes: primary.windowMinutes, fallback: windowLabel)
                 let pSub = Formatters.countdown(until: primary.resetsAt)
                     ?? (summary.tokens.totalTokens > 0 ? Formatters.tokens(summary.tokens.totalTokens) : "\(summary.sessionCount) sess")
+                let used = min(max(primary.usedPercent, 0), 100)
                 items.append(GaugeEntry(
                     id: "\(summary.agent.rawValue)-primary",
                     agent: summary.agent,
                     summary: summary,
-                    percent: min(max(primary.usedPercent, 0), 100),
+                    percent: displayMode.displayPercent(usedPercent: used),
+                    usedPercent: used,
+                    isWarning: displayMode.isWarning(usedPercent: used),
                     label: "\(summary.agent.shortLabel) \(pLabel)",
                     subtitle: pSub,
                     isSecondaryWindow: false
                 ))
 
                 if let secondary = summary.rateLimitSecondary {
-                    let sLabel = Formatters.windowLabel(minutes: secondary.windowMinutes, fallback: "7d")
+                    let sLabel = secondary.label?.isEmpty == false
+                        ? secondary.label!
+                        : Formatters.windowLabel(minutes: secondary.windowMinutes, fallback: "7d")
                     let sSub = Formatters.countdown(until: secondary.resetsAt) ?? "rolling"
+                    let secUsed = min(max(secondary.usedPercent, 0), 100)
                     items.append(GaugeEntry(
                         id: "\(summary.agent.rawValue)-secondary",
                         agent: summary.agent,
                         summary: summary,
-                        percent: min(max(secondary.usedPercent, 0), 100),
+                        percent: displayMode.displayPercent(usedPercent: secUsed),
+                        usedPercent: secUsed,
+                        isWarning: displayMode.isWarning(usedPercent: secUsed),
                         label: "\(summary.agent.shortLabel) \(sLabel)",
                         subtitle: sSub,
                         isSecondaryWindow: true
                     ))
                 }
             } else {
-                let pct = min(max(summary.budgetUsedPercent, 0), 100)
+                let used = min(max(summary.budgetUsedPercent, 0), 100)
                 let sub: String
                 if let cost = summary.tokens.costUSD, cost > 0 {
                     sub = String(format: "$%.2f", cost)
                 } else if summary.tokens.totalTokens > 0 {
                     sub = "\(Formatters.tokens(summary.tokens.totalTokens)) tok"
                 } else {
-                    sub = "\(summary.sessionCount) sess"
+                    sub = summary.isLiveQuota ? "live" : "local"
                 }
                 items.append(GaugeEntry(
                     id: "\(summary.agent.rawValue)-budget",
                     agent: summary.agent,
                     summary: summary,
-                    percent: pct,
+                    percent: displayMode.displayPercent(usedPercent: used),
+                    usedPercent: used,
+                    isWarning: displayMode.isWarning(usedPercent: used),
                     label: "\(summary.agent.shortLabel) \(windowLabel)",
                     subtitle: sub,
                     isSecondaryWindow: false
@@ -72,6 +90,7 @@ struct IconProgressRing: View {
 
     let agent: AgentKind
     let percent: Double
+    var isWarning: Bool = false
     var isSecondaryWindow: Bool = false
     var diameter: CGFloat = 52
     var lineWidth: CGFloat = 4.6
@@ -82,7 +101,7 @@ struct IconProgressRing: View {
     }
 
     var body: some View {
-        let colors = ThemePalette.ringColors(for: agent, percent: clamped, isSecondaryWindow: isSecondaryWindow)
+        let colors = ThemePalette.ringColors(for: agent, isWarning: isWarning, isSecondaryWindow: isSecondaryWindow)
         let trimEnd = clamped > 0 ? max(0.035, clamped / 100.0) : 0
 
         ZStack {
@@ -131,6 +150,7 @@ struct HorizontalGaugeTile: View {
                 IconProgressRing(
                     agent: entry.agent,
                     percent: entry.percent,
+                    isWarning: entry.isWarning,
                     isSecondaryWindow: entry.isSecondaryWindow,
                     diameter: 50,
                     lineWidth: 4.5,
@@ -141,7 +161,7 @@ struct HorizontalGaugeTile: View {
                 Text(String(format: "%.0f%%", entry.percent))
                     .font(.system(size: 17, weight: .heavy, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(ThemePalette.percentColor(for: entry.percent, scheme: colorScheme))
+                    .foregroundStyle(ThemePalette.percentColor(isWarning: entry.isWarning, scheme: colorScheme))
 
                 Text(entry.label)
                     .font(.system(size: 11, weight: .semibold))
@@ -183,16 +203,25 @@ struct VerticalDockRow: View {
     @Environment(\.colorScheme) private var colorScheme
 
     let summary: UsageSummary
+    let displayMode: QuotaDisplayMode
     let isSelected: Bool
     let isHovered: Bool
     let onHoverChange: (Bool) -> Void
     let onTap: () -> Void
 
-    private var headlinePercent: Double {
+    private var rawUsedPercent: Double {
         if let primary = summary.rateLimitPrimary {
             return min(max(primary.usedPercent, 0), 100)
         }
         return min(max(summary.budgetUsedPercent, 0), 100)
+    }
+
+    private var headlinePercent: Double {
+        displayMode.displayPercent(usedPercent: rawUsedPercent)
+    }
+
+    private var isWarning: Bool {
+        displayMode.isWarning(usedPercent: rawUsedPercent)
     }
 
     var body: some View {
@@ -201,6 +230,7 @@ struct VerticalDockRow: View {
                 IconProgressRing(
                     agent: summary.agent,
                     percent: headlinePercent,
+                    isWarning: isWarning,
                     diameter: 34,
                     lineWidth: 3.2,
                     iconSize: 13
@@ -211,7 +241,7 @@ struct VerticalDockRow: View {
                 Text(String(format: "%.0f%%", headlinePercent))
                     .font(.system(size: 16, weight: .heavy, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(ThemePalette.percentColor(for: headlinePercent, scheme: colorScheme))
+                    .foregroundStyle(ThemePalette.percentColor(isWarning: isWarning, scheme: colorScheme))
             }
             .padding(.horizontal, 9)
             .padding(.vertical, 6.5)
@@ -244,11 +274,15 @@ struct AgentDetailInspectorCard: View {
     let onSwitchMode: (HUDLayoutMode) -> Void
     let onClose: (() -> Void)?
 
-    private var headlinePercent: Double {
+    private var rawUsedPercent: Double {
         if let primary = summary.rateLimitPrimary {
             return min(max(primary.usedPercent, 0), 100)
         }
         return min(max(summary.budgetUsedPercent, 0), 100)
+    }
+
+    private var isWarning: Bool {
+        bridge.quotaDisplayMode.isWarning(usedPercent: rawUsedPercent)
     }
 
     var body: some View {
@@ -256,7 +290,7 @@ struct AgentDetailInspectorCard: View {
             // Header
             HStack(spacing: 8) {
                 AgentBrandIcon(agent: summary.agent, size: 17)
-                    .foregroundStyle(ThemePalette.accentColor(for: summary.agent, percent: headlinePercent))
+                    .foregroundStyle(ThemePalette.accentColor(for: summary.agent, isWarning: isWarning))
 
                 Text(summary.displayName)
                     .font(.system(size: 14, weight: .bold, design: .rounded))
@@ -271,6 +305,16 @@ struct AgentDetailInspectorCard: View {
                         .background(ThemePalette.chipFill(colorScheme), in: Capsule())
                         .overlay(Capsule().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.6))
                 }
+
+                Text(summary.sourceBadgeLabel)
+                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(summary.isLiveQuota ? Color(red: 0.16, green: 0.80, blue: 0.56) : ThemePalette.secondaryText(colorScheme))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(
+                        (summary.isLiveQuota ? Color(red: 0.16, green: 0.80, blue: 0.56) : ThemePalette.skyBlue).opacity(0.14),
+                        in: Capsule()
+                    )
 
                 Spacer()
 
@@ -354,27 +398,29 @@ struct AgentDetailInspectorCard: View {
                 if let primary = summary.rateLimitPrimary {
                     metricRow(
                         label: "Current \(Formatters.windowLabel(minutes: primary.windowMinutes, fallback: bridge.windowDuration))",
-                        percent: primary.usedPercent,
+                        usedPercent: primary.usedPercent,
                         rightMeta: Formatters.countdown(until: primary.resetsAt) ?? "rolling",
-                        accent: primary.usedPercent >= 85 ? ThemePalette.hotPink : ThemePalette.skyBlue
+                        accent: bridge.quotaDisplayMode.isWarning(usedPercent: primary.usedPercent) ? ThemePalette.hotPink : ThemePalette.skyBlue
                     )
                 }
 
                 if let secondary = summary.rateLimitSecondary {
                     metricRow(
                         label: "Window \(Formatters.windowLabel(minutes: secondary.windowMinutes, fallback: "7d"))",
-                        percent: secondary.usedPercent,
+                        usedPercent: secondary.usedPercent,
                         rightMeta: Formatters.countdown(until: secondary.resetsAt) ?? "rolling",
-                        accent: secondary.usedPercent >= 85 ? ThemePalette.hotPink : ThemePalette.skyBlue.opacity(0.82)
+                        accent: bridge.quotaDisplayMode.isWarning(usedPercent: secondary.usedPercent) ? ThemePalette.hotPink : ThemePalette.skyBlue.opacity(0.82)
                     )
                 }
 
-                metricRow(
-                    label: "Budget (\(bridge.windowDuration))",
-                    percent: summary.budgetUsedPercent,
-                    rightMeta: Formatters.tokens(summary.budgetTokens),
-                    accent: summary.budgetUsedPercent >= 85 ? ThemePalette.hotPink : ThemePalette.accentColor(for: summary.agent)
-                )
+                if summary.rateLimitPrimary == nil {
+                    metricRow(
+                        label: "Budget (\(bridge.windowDuration))",
+                        usedPercent: summary.budgetUsedPercent,
+                        rightMeta: Formatters.tokens(summary.budgetTokens),
+                        accent: bridge.quotaDisplayMode.isWarning(usedPercent: summary.budgetUsedPercent) ? ThemePalette.hotPink : ThemePalette.accentColor(for: summary.agent)
+                    )
+                }
             }
 
             Divider()
@@ -411,8 +457,10 @@ struct AgentDetailInspectorCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
     }
 
-    private func metricRow(label: String, percent: Double, rightMeta: String, accent: Color) -> some View {
-        let clamped = min(max(percent, 0), 100)
+    private func metricRow(label: String, usedPercent: Double, rightMeta: String, accent: Color) -> some View {
+        let mode = bridge.quotaDisplayMode
+        let displayed = mode.displayPercent(usedPercent: usedPercent)
+        let warn = mode.isWarning(usedPercent: usedPercent)
         return HStack(spacing: 8) {
             HStack(spacing: 5) {
                 Circle()
@@ -429,27 +477,27 @@ struct AgentDetailInspectorCard: View {
                 ZStack(alignment: .leading) {
                     Capsule()
                         .fill(ThemePalette.ringTrack(colorScheme))
-                    if clamped > 0 {
+                    if displayed > 0 {
                         Capsule()
                             .fill(
                                 LinearGradient(
-                                    colors: clamped >= 85
+                                    colors: warn
                                         ? [ThemePalette.skyBlue, ThemePalette.hotPink]
                                         : [ThemePalette.skyBlue, ThemePalette.skyHighlight],
                                     startPoint: .leading,
                                     endPoint: .trailing
                                 )
                             )
-                            .frame(width: max(5, geo.size.width * CGFloat(clamped / 100.0)))
+                            .frame(width: max(5, geo.size.width * CGFloat(displayed / 100.0)))
                     }
                 }
             }
             .frame(height: 5)
 
-            Text(String(format: "%.0f%%", clamped))
+            Text(String(format: "%.0f%%", displayed))
                 .font(.system(size: 11, weight: .bold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(clamped >= 85 ? ThemePalette.hotPink : ThemePalette.skyBlue)
+                .foregroundStyle(warn ? ThemePalette.hotPink : ThemePalette.skyBlue)
                 .frame(width: 34, alignment: .trailing)
 
             Text(rightMeta)

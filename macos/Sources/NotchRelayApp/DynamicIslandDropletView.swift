@@ -207,15 +207,24 @@ struct DynamicIslandCompactContent: View {
     let activeSummary: UsageSummary?
     let availableSummaries: [UsageSummary]
     let fallbackAgent: AgentKind
+    var displayMode: QuotaDisplayMode = .remaining
 
     private var activeAgent: AgentKind {
         activeSummary?.agent ?? fallbackAgent
     }
 
-    private var headlinePercent: Double {
+    private var rawUsedPercent: Double {
         guard let activeSummary else { return 0 }
         let raw = activeSummary.rateLimitPrimary?.usedPercent ?? activeSummary.budgetUsedPercent
         return min(max(raw, 0), 100)
+    }
+
+    private var headlinePercent: Double {
+        displayMode.displayPercent(usedPercent: rawUsedPercent)
+    }
+
+    private var isWarning: Bool {
+        displayMode.isWarning(usedPercent: rawUsedPercent)
     }
 
     var body: some View {
@@ -240,7 +249,7 @@ struct DynamicIslandCompactContent: View {
                         .font(.system(size: 11.5, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(
-                            headlinePercent >= 85
+                            isWarning
                                 ? ThemePalette.pinkHighlight
                                 : ThemePalette.iceWhite.opacity(0.95)
                         )
@@ -258,7 +267,7 @@ struct DynamicIslandCompactContent: View {
     }
 
     private var compactMiniRing: some View {
-        let colors = ThemePalette.ringColors(for: activeAgent, percent: headlinePercent)
+        let colors = ThemePalette.ringColors(for: activeAgent, isWarning: isWarning)
         let trimEnd = headlinePercent > 0 ? max(0.06, headlinePercent / 100.0) : 0
 
         return ZStack {

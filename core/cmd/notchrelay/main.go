@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -19,6 +20,7 @@ import (
 	"github.com/YaooGo/NotchRelay/core/internal/distill"
 	"github.com/YaooGo/NotchRelay/core/internal/handoff"
 	"github.com/YaooGo/NotchRelay/core/internal/model"
+	"github.com/YaooGo/NotchRelay/core/internal/quota"
 	"github.com/YaooGo/NotchRelay/core/internal/usage"
 )
 
@@ -53,6 +55,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return runLS(reg, args[1:], stdout, stderr)
 	case "usage":
 		return runUsage(reg, args[1:], stdout, stderr)
+	case "providers", "status":
+		return runProviders(args[1:], stdout, stderr)
 	case "handoff":
 		return runHandoff(reg, args[1:], stdout, stderr)
 	case "inspect":
@@ -76,15 +80,18 @@ Usage:
   notchrelay <command> [flags]
 
 Commands:
-  ls        List recent local sessions across AGY, Codex CLI, and Claude Code
-  usage     Show rolling-window token usage & rate limits (--json for macOS HUD)
-  handoff   Distill a session into a compact handoff bundle for another agent
-  inspect   Inspect parsed turns and metadata for a single session
-  version   Print CLI version
+  ls         List recent local sessions across AGY, Codex CLI, and Claude Code
+  usage      Show live quota & rolling-window token usage (--json for macOS HUD)
+  providers  Probe local CLI install/login state & real-time quota balances
+  handoff    Distill a session into a compact handoff bundle for another agent
+  inspect    Inspect parsed turns and metadata for a single session
+  version    Print CLI version
 
 Examples:
+  notchrelay providers
   notchrelay ls --limit 10
   notchrelay usage --window 5h --json
+  notchrelay usage --refresh
   notchrelay handoff --from agy --to codex --stdout
   notchrelay handoff --from codex --to claude --write-file
 `)
@@ -162,6 +169,8 @@ func runUsage(reg *adapter.Registry, args []string, stdout, stderr io.Writer) er
 	windowFlag := fs.String("window", "5h", "Rolling window duration (e.g., 5h, 24h, 168h)")
 	jsonFlag := fs.Bool("json", false, "Output versioned JSON schema for macOS Notch app")
 	demoFlag := fs.Bool("demo", false, "Use built-in demo data (no local logs required)")
+	refreshFlag := fs.Bool("refresh", false, "Bypass quota cache and probe live agent CLIs now")
+	noLiveFlag := fs.Bool("no-live", false, "Disable live CLI/RPC quota probes (local logs only)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -175,7 +184,10 @@ func runUsage(reg *adapter.Registry, args []string, stdout, stderr io.Writer) er
 	if *demoFlag {
 		report = usage.DemoReport(win, *windowFlag, time.Now().UTC())
 	} else {
-		report, err = usage.Aggregate(reg, win, *windowFlag, time.Now)
+		report, err = usage.AggregateWithOptions(context.Background(), reg, win, *windowFlag, time.Now, usage.AggregateOptions{
+			LiveQuota:    !*noLiveFlag,
+			ForceRefresh: *refreshFlag,
+		})
 		if err != nil {
 			return err
 		}
@@ -190,7 +202,7 @@ func runUsage(reg *adapter.Registry, args []string, stdout, stderr io.Writer) er
 	fmt.Fprintln(tw, "AGENT\tSESSIONS\tTOKENS (IN / OUT / CACHE)\tQUOTA BAR\tDETAILS")
 	for _, a := range report.Agents {
 		if !a.Available {
-			fmt.Fprintf(tw, "%s\t-\t-\t[not found]\t-\n", a.DisplayName)
+			fmt.Fprintf(tw, "%s\t-\t-\t[not connected]\t-\n", a.DisplayName)
 			continue
 		}
 		tokStr := fmt.Sprintf("%s (%s / %s / %s)",
@@ -201,13 +213,30 @@ func runUsage(reg *adapter.Registry, args []string, stdout, stderr io.Writer) er
 		)
 		detail := fmt.Sprintf("budget %s", formatTokens(a.BudgetTokens))
 		if a.RateLimitPrimary != nil {
-			detail = fmt.Sprintf("plan=%s 5h=%.0f%%", a.PlanType, a.RateLimitPrimary.UsedPercent)
+			rem5h := 100 - a.RateLimitPrimary.UsedPercent
+			if rem5h < 0 {
+				rem5h = 0
+			}
+			parts := []string{fmt.Sprintf("5h left=%.0f%%", rem5h)}
 			if a.RateLimitPrimary.ResetsAt != nil {
-				rem := time.Until(*a.RateLimitPrimary.ResetsAt)
-				if rem > 0 {
-					detail += fmt.Sprintf(" resets in %s", rem.Round(time.Minute))
+				if rem := time.Until(*a.RateLimitPrimary.ResetsAt); rem > 0 {
+					parts = append(parts, fmt.Sprintf("resets %s", shortDuration(rem)))
 				}
 			}
+			if a.RateLimitSecondary != nil {
+				rem7d := 100 - a.RateLimitSecondary.UsedPercent
+				if rem7d < 0 {
+					rem7d = 0
+				}
+				parts = append(parts, fmt.Sprintf("7d left=%.0f%%", rem7d))
+			}
+			if a.PlanType != "" {
+				parts = append(parts, "plan="+a.PlanType)
+			}
+			if a.QuotaSource != "" {
+				parts = append(parts, "["+a.QuotaSource+"]")
+			}
+			detail = strings.Join(parts, " · ")
 		} else if a.Tokens.CostUSD > 0 {
 			detail = fmt.Sprintf("$%.4f | %s", a.Tokens.CostUSD, detail)
 		}
@@ -231,6 +260,111 @@ func runUsage(reg *adapter.Registry, args []string, stdout, stderr io.Writer) er
 		)
 	}
 	return nil
+}
+
+func runProviders(args []string, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("providers", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	jsonFlag := fs.Bool("json", false, "Output structured JSON provider status")
+	refreshFlag := fs.Bool("refresh", false, "Bypass cache and probe all providers now")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	now := time.Now().UTC()
+	snap := quota.FetchAll(context.Background(), quota.Options{
+		ForceRefresh: *refreshFlag,
+		Now:          func() time.Time { return now },
+	})
+
+	report := &model.ProvidersReport{
+		SchemaVersion: usage.SchemaVersion,
+		GeneratedAt:   now,
+		Providers:     make([]model.ProviderStatus, 0, len(model.AllAgents())),
+	}
+	for _, kind := range model.AllAgents() {
+		if st, ok := snap.Providers[kind]; ok && st != nil {
+			report.Providers = append(report.Providers, *st)
+		} else {
+			report.Providers = append(report.Providers, model.ProviderStatus{
+				Agent:          kind,
+				DisplayName:    kind.DisplayName(),
+				QuotaSource:    quota.SourceDisconnected,
+				LoginCommand:   quota.LoginCommandFor(kind),
+				InstallCommand: quota.InstallCommandFor(kind),
+				CheckedAt:      now,
+			})
+		}
+	}
+
+	if *jsonFlag {
+		return writeJSON(stdout, report)
+	}
+
+	fmt.Fprintln(stdout, "NotchRelay Providers")
+	fmt.Fprintln(stdout)
+	tw := tabwriter.NewWriter(stdout, 0, 2, 2, ' ', 0)
+	fmt.Fprintln(tw, "AGENT\tSTATUS\tACCOUNT\t5H LEFT\t7D LEFT\tSOURCE")
+	for _, p := range report.Providers {
+		status := "Not installed"
+		if p.Installed && p.Authenticated {
+			status = "Connected"
+		} else if p.Installed {
+			status = "Not signed in"
+		}
+		acct := p.AccountLabel
+		if acct == "" {
+			acct = p.PlanType
+		}
+		if acct == "" {
+			acct = "-"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n",
+			p.DisplayName,
+			status,
+			acct,
+			formatWindowLeft(p.RateLimitPrimary),
+			formatWindowLeft(p.RateLimitSecondary),
+			p.QuotaSource,
+		)
+	}
+	return tw.Flush()
+}
+
+func formatWindowLeft(w *model.RateLimitWindow) string {
+	if w == nil {
+		return "-"
+	}
+	left := 100 - w.UsedPercent
+	if left < 0 {
+		left = 0
+	}
+	if left > 100 {
+		left = 100
+	}
+	if w.ResetsAt != nil {
+		if rem := time.Until(*w.ResetsAt); rem > 0 {
+			return fmt.Sprintf("%.0f%% (%s)", left, shortDuration(rem))
+		}
+	}
+	return fmt.Sprintf("%.0f%%", left)
+}
+
+func shortDuration(d time.Duration) string {
+	if d < time.Minute {
+		return "<1m"
+	}
+	hours := int(d.Hours())
+	mins := int(d.Minutes()) % 60
+	if hours >= 24 {
+		days := hours / 24
+		remH := hours % 24
+		return fmt.Sprintf("%dd%dh", days, remH)
+	}
+	if hours > 0 {
+		return fmt.Sprintf("%dh%dm", hours, mins)
+	}
+	return fmt.Sprintf("%dm", mins)
 }
 
 func runHandoff(reg *adapter.Registry, args []string, stdout, stderr io.Writer) error {

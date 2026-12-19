@@ -86,6 +86,10 @@ func DemoReport(window time.Duration, windowLabel string, now time.Time) *model.
 
 	primaryReset := now.Add(2*time.Hour + 42*time.Minute).UTC()
 	secondaryReset := now.Add(5 * 24 * time.Hour).UTC()
+	agyPrimaryReset := now.Add(4*time.Hour + 18*time.Minute).UTC()
+	agySecondaryReset := now.Add(3*24*time.Hour + 12*time.Hour).UTC()
+	claudePrimaryReset := now.Add(1*time.Hour + 55*time.Minute).UTC()
+	claudeSecondaryReset := now.Add(4*24*time.Hour + 3*time.Hour).UTC()
 
 	return &model.UsageReport{
 		SchemaVersion: SchemaVersion,
@@ -97,32 +101,54 @@ func DemoReport(window time.Duration, windowLabel string, now time.Time) *model.
 				Agent:             model.AgentAGY,
 				DisplayName:       model.AgentAGY.DisplayName(),
 				Available:         true,
+				Installed:         true,
+				Authenticated:     true,
+				QuotaSource:       "demo",
+				AccountLabel:      "Gemini Models",
 				WindowSeconds:     int64(window.Seconds()),
 				SessionCount:      3,
 				Tokens:            agyMeta.Tokens,
 				BudgetTokens:      2_000_000,
-				BudgetUsedPercent: 26.2,
-				LatestSession:     &agyMeta,
+				BudgetUsedPercent: 12.0,
+				RateLimitPrimary: &model.RateLimitWindow{
+					UsedPercent:   12.0,
+					WindowMinutes: 300,
+					ResetsAt:      &agyPrimaryReset,
+					Label:         "5h",
+				},
+				RateLimitSecondary: &model.RateLimitWindow{
+					UsedPercent:   58.0,
+					WindowMinutes: 10080,
+					ResetsAt:      &agySecondaryReset,
+					Label:         "7d",
+				},
+				LatestSession: &agyMeta,
 			},
 			{
 				Agent:             model.AgentCodex,
 				DisplayName:       model.AgentCodex.DisplayName(),
 				Available:         true,
+				Installed:         true,
+				Authenticated:     true,
+				QuotaSource:       "demo",
+				AccountLabel:      "team · demo@workspace",
 				WindowSeconds:     int64(window.Seconds()),
 				SessionCount:      2,
 				Tokens:            codexMeta.Tokens,
 				BudgetTokens:      2_000_000,
-				BudgetUsedPercent: 62.0,
+				BudgetUsedPercent: 34.0,
 				PlanType:          "team",
 				RateLimitPrimary: &model.RateLimitWindow{
-					UsedPercent:   62.0,
+					UsedPercent:   34.0,
 					WindowMinutes: 300,
 					ResetsAt:      &primaryReset,
+					Label:         "5h",
 				},
 				RateLimitSecondary: &model.RateLimitWindow{
-					UsedPercent:   24.0,
+					UsedPercent:   76.0,
 					WindowMinutes: 10080,
 					ResetsAt:      &secondaryReset,
+					Label:         "7d",
 				},
 				LatestSession: &codexMeta,
 			},
@@ -130,12 +156,29 @@ func DemoReport(window time.Duration, windowLabel string, now time.Time) *model.
 				Agent:             model.AgentClaude,
 				DisplayName:       model.AgentClaude.DisplayName(),
 				Available:         true,
+				Installed:         true,
+				Authenticated:     true,
+				QuotaSource:       "demo",
+				AccountLabel:      "claude max",
+				PlanType:          "max",
 				WindowSeconds:     int64(window.Seconds()),
 				SessionCount:      1,
 				Tokens:            claudeMeta.Tokens,
 				BudgetTokens:      2_000_000,
-				BudgetUsedPercent: 26.4,
-				LatestSession:     &claudeMeta,
+				BudgetUsedPercent: 26.0,
+				RateLimitPrimary: &model.RateLimitWindow{
+					UsedPercent:   26.0,
+					WindowMinutes: 300,
+					ResetsAt:      &claudePrimaryReset,
+					Label:         "5h",
+				},
+				RateLimitSecondary: &model.RateLimitWindow{
+					UsedPercent:   64.0,
+					WindowMinutes: 10080,
+					ResetsAt:      &claudeSecondaryReset,
+					Label:         "7d",
+				},
+				LatestSession: &claudeMeta,
 			},
 		},
 	}

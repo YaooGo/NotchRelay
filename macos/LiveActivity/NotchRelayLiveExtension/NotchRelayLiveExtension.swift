@@ -93,15 +93,23 @@ struct NotchRelayLiveActivityWidget: Widget {
                     seamlessFlutedStage(state: context.state)
                 }
             } compactLeading: {
-                miniGlassRing(agentRaw: context.state.activeAgentRaw, pct: context.state.activePercent)
+                miniGlassRing(
+                    agentRaw: context.state.activeAgentRaw,
+                    pct: context.state.activePercent,
+                    isWarning: context.state.activeIsWarning
+                )
             } compactTrailing: {
                 Text("\(context.state.activePercent)%")
                     .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
-                    .foregroundStyle(context.state.activePercent >= 85 ? hotPink : iceWhite.opacity(0.94))
+                    .foregroundStyle(context.state.activeIsWarning ? hotPink : iceWhite.opacity(0.94))
             } minimal: {
                 // Coexists cleanly alongside system Now Playing (e.g. NetEase Cloud Music).
-                miniGlassRing(agentRaw: context.state.activeAgentRaw, pct: context.state.activePercent)
+                miniGlassRing(
+                    agentRaw: context.state.activeAgentRaw,
+                    pct: context.state.activePercent,
+                    isWarning: context.state.activeIsWarning
+                )
             }
             .contentMargins(.horizontal, 0, for: .expanded)
             .contentMargins(.bottom, 0, for: .expanded)
@@ -111,11 +119,12 @@ struct NotchRelayLiveActivityWidget: Widget {
     }
 
     private func headerStatusLabel(state: NotchRelayIslandAttributes.ContentState) -> String {
+        let modeLabel = state.showsRemaining ? "left" : "used"
         let ws = state.workspace.trimmingCharacters(in: .whitespacesAndNewlines)
         if ws.isEmpty || ws == "NotchRelay" || ws == "No workspace" {
-            return "\(state.windowLabel) window"
+            return "\(state.windowLabel) · \(modeLabel)"
         }
-        return "\(state.windowLabel) · \(ws)"
+        return "\(modeLabel) · \(ws)"
     }
 
     /// Seamless borderless FluxEdit light stage:
@@ -223,7 +232,7 @@ struct NotchRelayLiveActivityWidget: Widget {
 
     private func glassGaugePod(gauge: NotchRelayIslandGauge, compact: Bool) -> some View {
         let clamped = Double(min(max(gauge.percent, 0), 100)) / 100.0
-        let ringColor = accentFor(agentRaw: gauge.agentRaw, pct: gauge.percent, isSecondary: gauge.isSecondary)
+        let ringColor = accentFor(agentRaw: gauge.agentRaw, isWarning: gauge.isWarning, isSecondary: gauge.isSecondary)
         let ringSize: CGFloat = compact ? 38 : 42
 
         return VStack(spacing: 6) {
@@ -265,7 +274,7 @@ struct NotchRelayLiveActivityWidget: Widget {
             Text("\(gauge.percent)%")
                 .font(.system(size: compact ? 15.5 : 17.5, weight: .regular, design: .serif))
                 .monospacedDigit()
-                .foregroundStyle(gauge.percent >= 85 ? warmPeach : iceWhite)
+                .foregroundStyle(gauge.isWarning ? warmPeach : iceWhite)
 
             VStack(spacing: 1.5) {
                 Text(gauge.title)
@@ -281,9 +290,9 @@ struct NotchRelayLiveActivityWidget: Widget {
         }
     }
 
-    private func miniGlassRing(agentRaw: String, pct: Int) -> some View {
+    private func miniGlassRing(agentRaw: String, pct: Int, isWarning: Bool) -> some View {
         let clamped = Double(min(max(pct, 0), 100)) / 100.0
-        let color = accentFor(agentRaw: agentRaw, pct: pct, isSecondary: false)
+        let color = accentFor(agentRaw: agentRaw, isWarning: isWarning, isSecondary: false)
         return ZStack {
             Circle()
                 .fill(iceWhite.opacity(0.07))
@@ -309,8 +318,8 @@ struct NotchRelayLiveActivityWidget: Widget {
         }
     }
 
-    private func accentFor(agentRaw: String, pct: Int, isSecondary: Bool) -> Color {
-        if pct >= 85 { return hotPink }
+    private func accentFor(agentRaw: String, isWarning: Bool, isSecondary: Bool) -> Color {
+        if isWarning { return hotPink }
         if isSecondary { return hotPink.opacity(0.88) }
         switch agentRaw {
         case "agy": return skyGlow

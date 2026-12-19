@@ -63,6 +63,7 @@ func setupFixtureEnv(t *testing.T) {
 	t.Setenv(config.EnvCodexDir, codexDir)
 	t.Setenv(config.EnvClaudeDir, claudeDir)
 	t.Setenv(config.EnvConfig, filepath.Join(root, "nonexistent-config.json"))
+	t.Setenv("NOTCHRELAY_DISABLE_LIVE", "1")
 }
 
 func TestCLI_LS_UsageJSON_Handoff(t *testing.T) {
@@ -120,5 +121,19 @@ func TestCLI_LS_UsageJSON_Handoff(t *testing.T) {
 	}
 	if len(demoReport.Agents) != 3 || demoReport.ActiveSession == nil {
 		t.Fatalf("unexpected demo report: %+v", demoReport)
+	}
+
+	// 5. notchrelay providers --json
+	out.Reset()
+	errBuf.Reset()
+	if err := run([]string{"providers", "--json"}, &out, &errBuf); err != nil {
+		t.Fatalf("providers --json failed: %v", err)
+	}
+	var provReport model.ProvidersReport
+	if err := json.Unmarshal(out.Bytes(), &provReport); err != nil {
+		t.Fatalf("failed to decode providers JSON: %v", err)
+	}
+	if provReport.SchemaVersion != "v1" || len(provReport.Providers) != 3 {
+		t.Fatalf("unexpected providers report: %+v", provReport)
 	}
 }

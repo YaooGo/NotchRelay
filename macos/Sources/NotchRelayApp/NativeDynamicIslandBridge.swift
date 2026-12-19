@@ -35,7 +35,12 @@ final class NativeDynamicIslandBridge {
     private var isRequestInFlight = false
     #endif
 
-    func sync(report: UsageReport?, windowDuration: String, demoMode: Bool) {
+    func sync(
+        report: UsageReport?,
+        windowDuration: String,
+        demoMode: Bool,
+        displayMode: QuotaDisplayMode = .remaining
+    ) {
         #if NOTCHRELAY_NATIVE_ISLAND
         guard #available(macOS 27.3, *) else { return }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
@@ -50,10 +55,9 @@ final class NativeDynamicIslandBridge {
         }()
 
         let activeSummary = availableAgents.first(where: { $0.agent == activeAgent }) ?? availableAgents.first
-        let activePct = Int(round(min(max(
-            activeSummary?.rateLimitPrimary?.usedPercent ?? activeSummary?.budgetUsedPercent ?? 0,
-            0
-        ), 100)))
+        let rawUsed = activeSummary?.rateLimitPrimary?.usedPercent ?? activeSummary?.budgetUsedPercent ?? 0
+        let activePct = Int(round(displayMode.displayPercent(usedPercent: rawUsed)))
+        let activeWarn = displayMode.isWarning(usedPercent: rawUsed)
 
         let workspaceName: String = {
             if let ws = report?.activeSession?.workspace, !ws.isEmpty {
@@ -65,7 +69,11 @@ final class NativeDynamicIslandBridge {
             return ""
         }()
 
-        let entries = GaugeEntry.build(from: availableAgents, windowLabel: windowDuration)
+        let entries = GaugeEntry.build(
+            from: availableAgents,
+            windowLabel: windowDuration,
+            displayMode: displayMode
+        )
         let gauges = entries.prefix(4).map { entry in
             NotchRelayIslandGauge(
                 id: entry.id,
@@ -73,7 +81,8 @@ final class NativeDynamicIslandBridge {
                 title: entry.label.replacingOccurrences(of: " ", with: " · "),
                 subtitle: entry.subtitle,
                 percent: Int(round(min(max(entry.percent, 0), 100))),
-                isSecondary: entry.isSecondaryWindow
+                isSecondary: entry.isSecondaryWindow,
+                isWarning: entry.isWarning
             )
         }
 
@@ -82,6 +91,8 @@ final class NativeDynamicIslandBridge {
             workspace: workspaceName,
             activeAgentRaw: activeAgent.rawValue,
             activePercent: activePct,
+            activeIsWarning: activeWarn,
+            showsRemaining: displayMode == .remaining,
             demoMode: demoMode,
             gauges: Array(gauges)
         )
@@ -172,11 +183,17 @@ final class NativeDynamicIslandBridge {
     }
 
     private func finishBootstrap(previousApp: NSRunningApplication?) {
-        bootstrapWindow?.orderOut(nil)
-        bootstrapWindow?.close()
+        let helper = bootstrapWindow
+        helper?.orderOut(nil)
+        helper?.close()
         bootstrapWindow = nil
         NSApp.setActivationPolicy(.accessory)
-        if let previousApp, previousApp.bundleIdentifier != Bundle.main.bundleIdentifier {
+        let hasVisibleKeyWindow = NSApp.windows.contains { win in
+            win !== helper && win.isVisible && win.canBecomeKey && !(win is NSPanel)
+        }
+        if !hasVisibleKeyWindow,
+           let previousApp,
+           previousApp.bundleIdentifier != Bundle.main.bundleIdentifier {
             previousApp.activate()
         }
         isRequestInFlight = false

@@ -120,11 +120,12 @@ type Session struct {
 	TouchedFiles []string    `json:"touched_files,omitempty"`
 }
 
-// RateLimitWindow captures provider-reported rate limit window details (e.g., Codex rollout events).
+// RateLimitWindow captures provider-reported rate limit window details (e.g., Codex/AGY/Claude).
 type RateLimitWindow struct {
 	UsedPercent   float64    `json:"used_percent"`
 	WindowMinutes int        `json:"window_minutes"`
 	ResetsAt      *time.Time `json:"resets_at,omitempty"`
+	Label         string     `json:"label,omitempty"`
 }
 
 // UsageSummary reports rolling-window token usage and quota state for one agent.
@@ -132,6 +133,10 @@ type UsageSummary struct {
 	Agent              AgentKind        `json:"agent"`
 	DisplayName        string           `json:"display_name"`
 	Available          bool             `json:"available"`
+	Installed          bool             `json:"installed,omitempty"`
+	Authenticated      bool             `json:"authenticated,omitempty"`
+	QuotaSource        string           `json:"quota_source,omitempty"`
+	AccountLabel       string           `json:"account_label,omitempty"`
 	WindowSeconds      int64            `json:"window_seconds"`
 	SessionCount       int              `json:"session_count"`
 	Tokens             TokenUsage       `json:"tokens"`
@@ -141,6 +146,32 @@ type UsageSummary struct {
 	RateLimitPrimary   *RateLimitWindow `json:"rate_limit_primary,omitempty"`
 	RateLimitSecondary *RateLimitWindow `json:"rate_limit_secondary,omitempty"`
 	LatestSession      *SessionMeta     `json:"latest_session,omitempty"`
+}
+
+// ProviderStatus captures installation, authentication, and live quota connectivity
+// for one coding agent (returned by `notchrelay providers --json`).
+type ProviderStatus struct {
+	Agent              AgentKind        `json:"agent"`
+	DisplayName        string           `json:"display_name"`
+	Installed          bool             `json:"installed"`
+	BinaryPath         string           `json:"binary_path,omitempty"`
+	Authenticated      bool             `json:"authenticated"`
+	AccountLabel       string           `json:"account_label,omitempty"`
+	PlanType           string           `json:"plan_type,omitempty"`
+	QuotaSource        string           `json:"quota_source"`
+	LoginCommand       string           `json:"login_command"`
+	InstallCommand     string           `json:"install_command"`
+	RateLimitPrimary   *RateLimitWindow `json:"rate_limit_primary,omitempty"`
+	RateLimitSecondary *RateLimitWindow `json:"rate_limit_secondary,omitempty"`
+	Error              string           `json:"error,omitempty"`
+	CheckedAt          time.Time        `json:"checked_at"`
+}
+
+// ProvidersReport is the JSON payload returned by `notchrelay providers --json`.
+type ProvidersReport struct {
+	SchemaVersion string           `json:"schema_version"`
+	GeneratedAt   time.Time        `json:"generated_at"`
+	Providers     []ProviderStatus `json:"providers"`
 }
 
 // UsageReport is the versioned JSON payload returned by `notchrelay usage --json`
