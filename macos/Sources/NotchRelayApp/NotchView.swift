@@ -281,9 +281,9 @@ struct NotchView: View {
                 }
 
                 iconChipButton(
-                    systemName: "chevron.up",
+                    systemName: "xmark",
                     active: false,
-                    help: "Pull back into Dynamic Island"
+                    help: "Close & retract into Dynamic Island"
                 ) {
                     controller.collapse()
                 }
@@ -334,7 +334,7 @@ struct NotchView: View {
 
     private var horizontalGlassCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 HStack(spacing: 6) {
                     Circle()
                         .fill(
@@ -416,6 +416,14 @@ struct NotchView: View {
                     help: "Force refresh live quotas"
                 ) {
                     Task { await bridge.refresh(forceRefresh: true) }
+                }
+
+                iconChipButton(
+                    systemName: "xmark",
+                    active: false,
+                    help: "Close & retract into Dynamic Island"
+                ) {
+                    controller.setLayoutMode(.dynamicIsland)
                 }
             }
 
@@ -672,19 +680,19 @@ struct NotchView: View {
                 }
 
                 iconChipButton(
-                    systemName: HUDLayoutMode.dynamicIsland.systemImage,
-                    active: false,
-                    help: "Dock into Dynamic Island"
-                ) {
-                    controller.setLayoutMode(.dynamicIsland)
-                }
-
-                iconChipButton(
                     systemName: bridge.isRefreshing ? "arrow.triangle.2.circlepath" : "arrow.clockwise",
                     active: false,
                     help: "Force refresh live quotas"
                 ) {
                     Task { await bridge.refresh(forceRefresh: true) }
+                }
+
+                iconChipButton(
+                    systemName: "xmark",
+                    active: false,
+                    help: "Close & retract into Dynamic Island"
+                ) {
+                    controller.setLayoutMode(.dynamicIsland)
                 }
             }
             .padding(.top, 2)
