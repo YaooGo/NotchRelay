@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -19,16 +20,17 @@ type Options struct {
 	MaxBytes          int
 	IncludeGit        bool
 	WorkspaceOverride string
+	UserNote          string
 	Now               func() time.Time
 }
 
-// Distill converts a parsed Session into a compact, token-efficient HandoffBundle.
+// Distill converts a parsed Session into a compact, noise-free HandoffBundle.
 func Distill(sess *model.Session, opts Options) *model.HandoffBundle {
 	if opts.MaxTurns <= 0 {
-		opts.MaxTurns = 6
+		opts.MaxTurns = 8
 	}
 	if opts.MaxBytes <= 0 {
-		opts.MaxBytes = 4096
+		opts.MaxBytes = 6144
 	}
 	nowFn := opts.Now
 	if nowFn == nil {
@@ -45,41 +47,56 @@ func Distill(sess *model.Session, opts Options) *model.HandoffBundle {
 		TargetAgent:  opts.TargetAgent,
 		SessionID:    sess.Meta.ID,
 		Workspace:    workspace,
-		TouchedFiles: limitSlice(sess.TouchedFiles, 15),
+		UserNote:     strings.TrimSpace(opts.UserNote),
+		TouchedFiles: cleanTouchedFiles(sess.TouchedFiles, workspace, 12),
 		GeneratedAt:  nowFn().UTC(),
 	}
 
-	// Extract goal (first user prompt) and latest user requests.
+	// Extract primary goal (first prompt), current focus (latest substantive prompt),
+	// and recent follow-up instructions.
 	var userPrompts []string
 	for _, t := range sess.Turns {
-		if t.Role == "user" && strings.TrimSpace(t.Text) != "" {
-			userPrompts = append(userPrompts, strings.TrimSpace(t.Text))
+		if t.Role == "user" {
+			if txt := cleanPromptText(t.Text); txt != "" {
+				userPrompts = append(userPrompts, txt)
+			}
 		}
 	}
 	if len(userPrompts) > 0 {
-		bundle.Goal = truncateRunes(userPrompts[0], 320)
-		// Collect up to 4 most recent follow-up requests (excluding goal if identical).
-		start := len(userPrompts) - 4
+		bundle.Goal = truncateRunes(userPrompts[0], 260)
+		// Pick latest substantive prompt (>4 chars) as CurrentFocus if distinct from Goal.
+		for i := len(userPrompts) - 1; i >= 1; i-- {
+			if len([]rune(userPrompts[i])) >= 4 {
+				bundle.CurrentFocus = truncateRunes(userPrompts[i], 280)
+				break
+			}
+		}
+		// Collect up to 5 most recent follow-up requests (excluding goal).
+		start := len(userPrompts) - 5
 		if start < 1 {
 			start = 1
 		}
 		for i := start; i < len(userPrompts); i++ {
-			bundle.RecentRequests = append(bundle.RecentRequests, truncateRunes(userPrompts[i], 220))
+			bundle.RecentRequests = append(bundle.RecentRequests, truncateRunes(userPrompts[i], 200))
 		}
 	}
 
-	// Capture recent turns (user + assistant messages/tool calls).
-	if len(sess.Turns) > 0 {
-		start := len(sess.Turns) - opts.MaxTurns
-		if start < 0 {
-			start = 0
+	// Capture recent high-signal turns (filtering out pure read/search noise without conclusions).
+	var highSignal []model.Turn
+	for _, t := range sess.Turns {
+		if isHighSignalTurn(t) {
+			highSignal = append(highSignal, t)
 		}
-		bundle.RecentTurns = append([]model.Turn(nil), sess.Turns[start:]...)
 	}
+	if len(highSignal) > opts.MaxTurns {
+		highSignal = highSignal[len(highSignal)-opts.MaxTurns:]
+	}
+	bundle.RecentTurns = highSignal
 
-	// Enrich with local git workspace state if available.
+	// Enrich with live local git workspace state if available.
 	if opts.IncludeGit && workspace != "" {
 		bundle.GitBranch = runGit(workspace, "rev-parse", "--abbrev-ref", "HEAD")
+		bundle.GitRecentCommits = runGit(workspace, "log", "-n", "5", "--oneline")
 		bundle.GitStatus = runGit(workspace, "status", "--short")
 		bundle.GitDiffStat = runGit(workspace, "diff", "--stat")
 	}
@@ -111,13 +128,21 @@ func renderMarkdown(b *model.HandoffBundle, maxBytes int) string {
 	}
 	sb.WriteString(fmt.Sprintf("- **Generated At**: %s\n\n", b.GeneratedAt.Format(time.RFC3339)))
 
-	if b.Goal != "" || len(b.RecentRequests) > 0 {
-		sb.WriteString("## 2. Goal & User Requests\n")
-		if b.Goal != "" {
-			sb.WriteString(fmt.Sprintf("- **Primary Goal**: %s\n", singleLine(b.Goal)))
+	if b.UserNote != "" {
+		sb.WriteString("## Priority Handoff Note from User\n")
+		sb.WriteString(fmt.Sprintf("> %s\n\n", singleLine(b.UserNote)))
+	}
+
+	if b.CurrentFocus != "" || b.Goal != "" || len(b.RecentRequests) > 0 {
+		sb.WriteString("## 2. Active Task & Recent Requests\n")
+		if b.CurrentFocus != "" {
+			sb.WriteString(fmt.Sprintf("- **Current Focus**: %s\n", singleLine(b.CurrentFocus)))
+		}
+		if b.Goal != "" && b.Goal != b.CurrentFocus {
+			sb.WriteString(fmt.Sprintf("- **Original Thread Goal**: %s\n", singleLine(b.Goal)))
 		}
 		if len(b.RecentRequests) > 0 {
-			sb.WriteString("- **Recent Instructions**:\n")
+			sb.WriteString("- **Recent User Requests**:\n")
 			for _, req := range b.RecentRequests {
 				sb.WriteString(fmt.Sprintf("  - %s\n", singleLine(req)))
 			}
@@ -125,45 +150,58 @@ func renderMarkdown(b *model.HandoffBundle, maxBytes int) string {
 		sb.WriteString("\n")
 	}
 
-	if b.GitStatus != "" || b.GitDiffStat != "" || len(b.TouchedFiles) > 0 {
-		sb.WriteString("## 3. Current Workspace State\n")
-		if len(b.TouchedFiles) > 0 {
-			sb.WriteString("- **Touched Files**:\n")
-			for _, f := range b.TouchedFiles {
-				sb.WriteString(fmt.Sprintf("  - `%s`\n", f))
-			}
+	if b.GitRecentCommits != "" || b.GitStatus != "" || b.GitDiffStat != "" || len(b.TouchedFiles) > 0 {
+		sb.WriteString("## 3. Workspace & Git State\n")
+		if b.GitRecentCommits != "" {
+			sb.WriteString("- **Recent Commits**:\n```text\n")
+			sb.WriteString(truncateRunes(b.GitRecentCommits, 420))
+			sb.WriteString("\n```\n")
 		}
 		if b.GitStatus != "" {
-			sb.WriteString("- **Git Status (`git status --short`)**:\n```text\n")
+			sb.WriteString("- **Uncommitted Changes (`git status --short`)**:\n```text\n")
 			sb.WriteString(truncateRunes(b.GitStatus, 600))
 			sb.WriteString("\n```\n")
 		}
 		if b.GitDiffStat != "" {
-			sb.WriteString("- **Git Diff (`git diff --stat`)**:\n```text\n")
+			sb.WriteString("- **Diff Summary (`git diff --stat`)**:\n```text\n")
 			sb.WriteString(truncateRunes(b.GitDiffStat, 600))
 			sb.WriteString("\n```\n")
+		}
+		if len(b.TouchedFiles) > 0 {
+			sb.WriteString("- **Recently Touched Project Files**:\n")
+			for _, f := range b.TouchedFiles {
+				sb.WriteString(fmt.Sprintf("  - `%s`\n", f))
+			}
 		}
 		sb.WriteString("\n")
 	}
 
 	if len(b.RecentTurns) > 0 {
-		sb.WriteString("## 4. Recent Decisions & Tool Actions\n")
+		sb.WriteString("## 4. Latest Progress & Decisions\n")
 		for _, t := range b.RecentTurns {
 			role := strings.ToUpper(t.Role)
 			var parts []string
-			if txt := strings.TrimSpace(t.Text); txt != "" {
-				parts = append(parts, truncateRunes(singleLine(txt), 240))
+			if txt := cleanPromptText(t.Text); txt != "" {
+				parts = append(parts, truncateRunes(singleLine(txt), 280))
 			}
 			if len(t.ToolCalls) > 0 {
 				var calls []string
 				for _, tc := range t.ToolCalls {
+					if isNoiseTool(tc.Name) {
+						continue
+					}
 					if tc.Summary != "" {
 						calls = append(calls, fmt.Sprintf("%s(%s)", tc.Name, adapter.CleanTitle(tc.Summary, 48)))
 					} else {
 						calls = append(calls, tc.Name)
 					}
+					if len(calls) >= 3 {
+						break
+					}
 				}
-				parts = append(parts, "tools: "+strings.Join(calls, ", "))
+				if len(calls) > 0 {
+					parts = append(parts, "actions: "+strings.Join(calls, ", "))
+				}
 			}
 			if len(parts) > 0 {
 				sb.WriteString(fmt.Sprintf("- **[%s]** %s\n", role, strings.Join(parts, " | ")))
@@ -172,8 +210,8 @@ func renderMarkdown(b *model.HandoffBundle, maxBytes int) string {
 		sb.WriteString("\n")
 	}
 
-	footer := "## 5. Handoff Instruction\nContinue directly from the state above without re-doing completed steps.\n"
-	marker := "\n...(truncated to fit handoff budget)\n\n"
+	footer := "## 5. Handoff Instruction\nContinue directly from the current focus and workspace state above without re-doing completed commits or steps. Briefly confirm your next step before editing.\n"
+	marker := "\n...(trimmed to fit handoff budget)\n\n"
 
 	body := sb.String()
 	if maxBytes > 0 && len(body)+len(footer) > maxBytes {
@@ -184,6 +222,106 @@ func renderMarkdown(b *model.HandoffBundle, maxBytes int) string {
 		body = truncateUTF8Bytes(body, budget) + marker
 	}
 	return body + footer
+}
+
+func isHighSignalTurn(t model.Turn) bool {
+	if strings.TrimSpace(cleanPromptText(t.Text)) != "" {
+		return true
+	}
+	for _, tc := range t.ToolCalls {
+		if !isNoiseTool(tc.Name) {
+			return true
+		}
+	}
+	return false
+}
+
+func isNoiseTool(name string) bool {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "read_file", "view_file", "list_dir", "find_by_name", "grep_search", "update_steps", "manage_task":
+		return true
+	default:
+		return false
+	}
+}
+
+func cleanPromptText(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	// Strip inline attachment placeholder tags like [Image #1] when accompanied by text.
+	trimmed := s
+	for strings.HasPrefix(trimmed, "[Image #") {
+		idx := strings.Index(trimmed, "]")
+		if idx < 0 {
+			break
+		}
+		trimmed = strings.TrimSpace(trimmed[idx+1:])
+	}
+	if trimmed != "" {
+		return trimmed
+	}
+	return s
+}
+
+// cleanTouchedFiles filters out non-project scratch/system paths, converts workspace paths
+// to crisp relative paths, deduplicates, and keeps the MOST RECENTLY touched files.
+func cleanTouchedFiles(raw []string, workspace string, max int) []string {
+	if len(raw) == 0 {
+		return nil
+	}
+	cleanWS := ""
+	if strings.TrimSpace(workspace) != "" {
+		cleanWS = filepath.Clean(workspace)
+	}
+
+	var filtered []string
+	seen := make(map[string]struct{}, len(raw))
+
+	// Walk in reverse so most recently touched files win when capping at max.
+	for i := len(raw) - 1; i >= 0; i-- {
+		p := strings.TrimSpace(raw[i])
+		if p == "" {
+			continue
+		}
+		p = filepath.Clean(p)
+		lower := strings.ToLower(p)
+		if strings.Contains(lower, "chat-scratch") ||
+			strings.Contains(lower, ".system_generated") ||
+			strings.Contains(lower, "/applications/") ||
+			strings.Contains(lower, "/library/application support/") ||
+			strings.HasPrefix(lower, "/tmp/") ||
+			strings.HasPrefix(lower, "/private/tmp/") ||
+			strings.HasSuffix(lower, "skill.md") {
+			continue
+		}
+
+		display := p
+		if cleanWS != "" {
+			if rel, err := filepath.Rel(cleanWS, p); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {
+				display = rel
+			} else if filepath.IsAbs(p) {
+				// Skip absolute paths outside the active workspace to avoid cross-project noise.
+				continue
+			}
+		}
+
+		if _, exists := seen[display]; exists {
+			continue
+		}
+		seen[display] = struct{}{}
+		filtered = append(filtered, display)
+		if max > 0 && len(filtered) >= max {
+			break
+		}
+	}
+
+	// Reverse back to chronological order (oldest -> most recent).
+	for i, j := 0, len(filtered)-1; i < j; i, j = i+1, j-1 {
+		filtered[i], filtered[j] = filtered[j], filtered[i]
+	}
+	return filtered
 }
 
 func runGit(dir string, args ...string) string {
@@ -224,11 +362,4 @@ func truncateUTF8Bytes(s string, maxBytes int) string {
 		b = b[:len(b)-1]
 	}
 	return string(b)
-}
-
-func limitSlice(in []string, max int) []string {
-	if len(in) <= max {
-		return append([]string(nil), in...)
-	}
-	return append([]string(nil), in[:max]...)
 }

@@ -186,17 +186,20 @@ type UsageReport struct {
 
 // HandoffBundle represents a distilled context transfer package between two agents.
 type HandoffBundle struct {
-	SourceAgent    AgentKind `json:"source_agent"`
-	TargetAgent    AgentKind `json:"target_agent"`
-	SessionID      string    `json:"session_id"`
-	Workspace      string    `json:"workspace,omitempty"`
-	GitBranch      string    `json:"git_branch,omitempty"`
-	GitStatus      string    `json:"git_status,omitempty"`
-	GitDiffStat    string    `json:"git_diff_stat,omitempty"`
-	Goal           string    `json:"goal,omitempty"`
-	RecentRequests []string  `json:"recent_requests,omitempty"`
-	TouchedFiles   []string  `json:"touched_files,omitempty"`
-	RecentTurns    []Turn    `json:"recent_turns,omitempty"`
-	Markdown       string    `json:"markdown"`
-	GeneratedAt    time.Time `json:"generated_at"`
+	SourceAgent      AgentKind `json:"source_agent"`
+	TargetAgent      AgentKind `json:"target_agent"`
+	SessionID        string    `json:"session_id"`
+	Workspace        string    `json:"workspace,omitempty"`
+	GitBranch        string    `json:"git_branch,omitempty"`
+	GitRecentCommits string    `json:"git_recent_commits,omitempty"`
+	GitStatus        string    `json:"git_status,omitempty"`
+	GitDiffStat      string    `json:"git_diff_stat,omitempty"`
+	Goal             string    `json:"goal,omitempty"`
+	CurrentFocus     string    `json:"current_focus,omitempty"`
+	UserNote         string    `json:"user_note,omitempty"`
+	RecentRequests   []string  `json:"recent_requests,omitempty"`
+	TouchedFiles     []string  `json:"touched_files,omitempty"`
+	RecentTurns      []Turn    `json:"recent_turns,omitempty"`
+	Markdown         string    `json:"markdown"`
+	GeneratedAt      time.Time `json:"generated_at"`
 }
