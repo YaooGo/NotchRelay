@@ -60,31 +60,44 @@ struct NotchView: View {
         }
     }
 
-    // MARK: - Native Dynamic Island <-> Horizontal Glass Bar 120Hz Liquid Droplet Transition
+    // MARK: - Native Dynamic Island <-> Horizontal Glass Bar 120Hz Single-Body Fluid Morph
 
     private var nativeDropletTransitionView: some View {
         TimelineView(.animation(paused: !controller.isAnimatingDroplet)) { timeline in
             let p = controller.currentDropletProgress(at: timeline.date)
             let cutout = controller.cutout
             let targetTopY = controller.dropletCardEndTopY
+            let cardW = max(controller.measuredCardSize.width, 460)
+            let cardH = max(controller.measuredCardSize.height, 210)
 
-            let cardT = min(max((p - 0.30) / 0.70, 0), 1)
-            let cardEase = cardT * cardT * (3.0 - 2.0 * cardT)
-            // Inverse-coupled damped harmonic jelly settle (matches droplet volume conservation)
-            let jelly = sin(cardT * .pi * 1.85) * exp(-4.8 * cardT) * 0.024
-            let cardScaleX = (0.58 + 0.42 * cardEase) * (1.0 + jelly)
-            let cardScaleY = (0.44 + 0.56 * cardEase) * (1.0 - jelly * 0.78)
-            let cardOffsetY = -(1.0 - cardEase) * 34.0
-            let cardOpacity = Double(min(max((p - 0.28) / 0.34, 0), 1))
+            // Single unified Apple Dynamic Island morph — ONE real Liquid Glass card emerging
+            // directly from the center of the hardware pill (no second overlay blob, no stray
+            // anchor halo, no ghost card drifting into the menu bar).
+            let startScaleX = min(max((cutout.compactPillWidth * 0.72) / cardW, 0.22), 0.38)
+            let startScaleY = min(max((cutout.pillHeight * 0.90) / cardH, 0.12), 0.22)
+
+            // Smooth volume-conserving progression: vertical drop glides cleanly while width blooms,
+            // finishing with a crisp, subtle Apple spring settle.
+            let posT = p
+            let widthT = min(max(pow(p, 1.12), 0), 1)
+            let heightT = min(max(pow(p, 0.88), 0), 1)
+            let settlePhase = max(0, (p - 0.62) / 0.38)
+            let springOvershoot = sin(settlePhase * .pi) * exp(-2.8 * settlePhase) * 0.014
+
+            let scaleX = (startScaleX + (1.0 - startScaleX) * widthT) * (1.0 + springOvershoot)
+            let scaleY = (startScaleY + (1.0 - startScaleY) * heightT) * (1.0 - springOvershoot * 0.5)
+
+            // Travel from right inside the black Dynamic Island pill down to exact resting targetTopY.
+            let startTopY = cutout.pillTopInset + 2.0
+            let travelY = -(targetTopY - startTopY) * (1.0 - posT)
+
+            // Quick clean fade at the very edge of the pill so it emerges seamlessly from behind black.
+            let cardOpacity = Double(min(max((p - 0.02) / 0.20, 0), 1))
 
             ZStack(alignment: .top) {
-                // Layer 1: Always keep the Horizontal Liquid Glass Card mounted during transition
-                // (pure GPU transform + opacity, no mid-flight NSVisualEffectView mount or .blur()
-                // thrashing) so opening & closing stay locked at a silky 120fps.
                 horizontalGlassCard
-                    .padding(.top, targetTopY)
-                    .scaleEffect(x: cardScaleX, y: cardScaleY, anchor: .top)
-                    .offset(y: cardOffsetY)
+                    .scaleEffect(x: scaleX, y: scaleY, anchor: .top)
+                    .offset(y: travelY)
                     .opacity(cardOpacity)
                     .allowsHitTesting(false)
                     .shadow(
@@ -94,14 +107,9 @@ struct NotchView: View {
                         radius: 20,
                         y: 10
                     )
-
-                // Layer 2: 120Hz GPU Metaball Liquid Droplet pulling out from underneath the hardware Dynamic Island
-                LiquidDropletMorphLayer(
-                    progress: p,
-                    cutout: cutout,
-                    targetCardSize: controller.measuredCardSize,
-                    endTopYOverride: targetTopY
-                )
+                    // IMPORTANT: `.padding(.top, targetTopY)` MUST sit OUTSIDE `.scaleEffect` so
+                    // scaling around `.top` anchors at the card's actual top edge, not y=0!
+                    .padding(.top, targetTopY)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
@@ -113,25 +121,29 @@ struct NotchView: View {
         TimelineView(.animation(paused: !controller.isAnimatingDroplet)) { timeline in
             let p = controller.currentDropletProgress(at: timeline.date)
             let cutout = controller.cutout
+            let cardW = max(controller.measuredCardSize.width, 452)
+            let cardH = max(controller.measuredCardSize.height, 210)
 
-            // Card materializes smoothly out of the blooming liquid droplet with subtle jelly settle.
-            let cardT = min(max((p - 0.30) / 0.70, 0), 1)
-            let cardEase = cardT * cardT * (3.0 - 2.0 * cardT)
-            let jelly = sin(cardT * .pi * 1.85) * exp(-4.8 * cardT) * 0.024
-            let cardScaleX = (0.56 + 0.44 * cardEase) * (1.0 + jelly)
-            let cardScaleY = (0.42 + 0.58 * cardEase) * (1.0 - jelly * 0.78)
-            let cardOffsetY = -(1.0 - cardEase) * 32.0
-            let cardOpacity = Double(min(max((p - 0.28) / 0.34, 0), 1))
+            let startScaleX = min(max((cutout.compactPillWidth * 0.72) / cardW, 0.22), 0.38)
+            let startScaleY = min(max((cutout.pillHeight * 0.90) / cardH, 0.12), 0.22)
+            let widthT = min(max(pow(p, 1.12), 0), 1)
+            let heightT = min(max(pow(p, 0.88), 0), 1)
+            let settlePhase = max(0, (p - 0.62) / 0.38)
+            let springOvershoot = sin(settlePhase * .pi) * exp(-2.8 * settlePhase) * 0.014
 
-            // Subtle elastic stretch on the black pill while the droplet pulls away from its underside.
-            let pillStretch = sin(min(p * 1.6, 1.0) * .pi) * 0.055
+            let cardScaleX = (startScaleX + (1.0 - startScaleX) * widthT) * (1.0 + springOvershoot)
+            let cardScaleY = (startScaleY + (1.0 - startScaleY) * heightT) * (1.0 - springOvershoot * 0.5)
+            let startTopY = cutout.pillTopInset + 2.0
+            let cardOffsetY = -(cutout.expandedCardTopY - startTopY) * (1.0 - p)
+            let cardOpacity = Double(min(max((p - 0.02) / 0.20, 0), 1))
+
+            let pillStretch = sin(min(p * 1.4, 1.0) * .pi) * 0.04
             let pillHoverScale: CGFloat = (!controller.isExpanded && controller.isHoveringPill) ? 1.025 : 1.0
 
             ZStack(alignment: .top) {
-                // Layer 1 (Bottom): Airy Apple Liquid Glass HUD card emerging below the black pill.
+                // Single unified Liquid Glass card blooming directly out of the black Dynamic Island pill.
                 if p > 0.01 || controller.isExpanded {
                     dynamicIslandGlassCard
-                        .padding(.top, cutout.expandedCardTopY)
                         .scaleEffect(x: cardScaleX, y: cardScaleY, anchor: .top)
                         .offset(y: cardOffsetY)
                         .opacity(cardOpacity)
@@ -143,18 +155,10 @@ struct NotchView: View {
                             radius: 22,
                             y: 11
                         )
+                        .padding(.top, cutout.expandedCardTopY)
                 }
 
-                // Layer 2 (Middle): Luminous Ice-White -> Sky-Blue -> Hot-Pink concave liquid droplet
-                // oozing smoothly out from underneath the black pill at 120Hz (matches preview Image #1).
-                LiquidDropletMorphLayer(
-                    progress: p,
-                    cutout: cutout,
-                    targetCardSize: controller.measuredCardSize
-                )
-
-                // Layer 3 (Top): Solid #000000 NetEase-style compact Dynamic Island pill seamlessly
-                // absorbing the hardware camera pill — click to smoothly drip open / pull back in.
+                // Top: Solid #000000 compact Dynamic Island pill seamlessly absorbing the hardware pill.
                 ZStack {
                     Capsule(style: .continuous)
                         .fill(Color.black)
