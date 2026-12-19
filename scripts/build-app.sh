@@ -65,8 +65,12 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
     <string>${BUNDLE_VERSION}</string>
+    <key>CFBundleSupportedPlatforms</key>
+    <array>
+        <string>MacOSX</string>
+    </array>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>300</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>
@@ -77,7 +81,9 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
 </plist>
 PLIST
 
-if command -v codesign >/dev/null 2>&1; then
+if [ -x "$ROOT_DIR/scripts/build-live-activity.sh" ]; then
+  "$ROOT_DIR/scripts/build-live-activity.sh" "$APP_DIR" release
+elif command -v codesign >/dev/null 2>&1; then
   codesign --force --deep --sign - "$APP_DIR" >/dev/null 2>&1 || true
 fi
 

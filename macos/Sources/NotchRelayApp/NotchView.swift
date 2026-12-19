@@ -30,15 +30,12 @@ struct NotchView: View {
         (bridge.report?.agents ?? []).filter(\.available)
     }
 
-    private var gaugeEntries: [GaugeEntry] {
-        GaugeEntry.build(from: availableAgents, windowLabel: bridge.windowDuration)
+    private var activeSummary: UsageSummary? {
+        availableAgents.first(where: { $0.agent == activeAgent }) ?? availableAgents.first
     }
 
-    private var headlinePercent: Double? {
-        guard let active = availableAgents.first(where: { $0.agent == activeAgent }) ?? availableAgents.first else {
-            return nil
-        }
-        return active.rateLimitPrimary?.usedPercent ?? active.budgetUsedPercent
+    private var gaugeEntries: [GaugeEntry] {
+        GaugeEntry.build(from: availableAgents, windowLabel: bridge.windowDuration)
     }
 
     var body: some View {
@@ -60,64 +57,203 @@ struct NotchView: View {
         }
     }
 
-    // MARK: - Mode 1: Floating Dynamic Island Pill + Apple Metaball Water-Drop Reveal
+    // MARK: - Mode 1: Floating Dynamic Island Pill + Silky 120Hz Gradient Liquid Droplet
 
     private var dynamicIslandModeView: some View {
-        let p = min(max(controller.dropletProgress, 0), 1)
-        let cardScaleX = 0.22 + 0.78 * p
-        let cardScaleY = 0.20 + 0.80 * p
-        let cardOffsetY = -(1.0 - p) * 38.0
-        let cardOpacity = Double(min(max((p - 0.16) / 0.56, 0), 1))
-        let cardBlur = (1.0 - p) * 7.0
+        TimelineView(.animation(paused: !controller.isAnimatingDroplet)) { timeline in
+            let p = controller.currentDropletProgress(at: timeline.date)
+            let cutout = controller.cutout
 
-        return ZStack(alignment: .top) {
-            // 1. Real Apple-style metaball liquid bridge stretching from the hardware pill.
-            LiquidDropletMetaballLayer(
-                progress: controller.dropletProgress,
-                cutout: controller.cutout,
-                colorScheme: colorScheme
-            )
+            // Card materializes smoothly out of the blooming liquid droplet (p in 0.40 ... 1.00).
+            let cardT = min(max((p - 0.38) / 0.56, 0), 1)
+            let cardEase = 1.0 - pow(1.0 - cardT, 2.5)
+            // Subtle organic overshoot right as the glass card lands.
+            let settleOvershoot = sin(cardT * .pi) * 0.018
+            let cardScaleX = 0.54 + 0.46 * cardEase + settleOvershoot
+            let cardScaleY = 0.36 + 0.64 * cardEase + settleOvershoot
+            let cardOffsetY = -(1.0 - cardEase) * 34.0
+            let cardOpacity = Double(min(max((p - 0.42) / 0.38, 0), 1))
+            let cardBlur = (1.0 - cardEase) * 6.0
 
-            // 2. Liquid Glass card emerging from the water droplet below the Dynamic Island pill.
-            if controller.isExpanded || controller.dropletProgress > 0.02 {
-                horizontalGlassCard(isIslandCard: true)
-                    .padding(.top, controller.cutout.expandedCardTopY)
-                    .scaleEffect(x: cardScaleX, y: cardScaleY, anchor: .top)
-                    .offset(y: cardOffsetY)
-                    .opacity(cardOpacity)
-                    .blur(radius: cardBlur)
-                    .allowsHitTesting(controller.isExpanded)
-                    .shadow(
-                        color: colorScheme == .dark
-                            ? Color.black.opacity(0.32 * cardOpacity)
-                            : ThemePalette.skyBlue.opacity(0.18 * cardOpacity),
-                        radius: 22,
-                        y: 12
+            // Subtle elastic stretch on the black pill while the droplet pulls away from its underside.
+            let pillStretch = sin(min(p * 1.6, 1.0) * .pi) * 0.055
+            let pillHoverScale: CGFloat = (!controller.isExpanded && controller.isHoveringPill) ? 1.025 : 1.0
+
+            ZStack(alignment: .top) {
+                // Layer 1 (Bottom): Airy Apple Liquid Glass HUD card emerging below the black pill.
+                if p > 0.34 {
+                    dynamicIslandGlassCard
+                        .padding(.top, cutout.expandedCardTopY)
+                        .scaleEffect(x: cardScaleX, y: cardScaleY, anchor: .top)
+                        .offset(y: cardOffsetY)
+                        .opacity(cardOpacity)
+                        .blur(radius: cardBlur)
+                        .allowsHitTesting(controller.isExpanded && p > 0.72)
+                        .shadow(
+                            color: colorScheme == .dark
+                                ? Color.black.opacity(0.32 * cardOpacity)
+                                : ThemePalette.skyBlue.opacity(0.18 * cardOpacity),
+                            radius: 22,
+                            y: 11
+                        )
+                }
+
+                // Layer 2 (Middle): Luminous Ice-White -> Sky-Blue -> Hot-Pink concave liquid droplet
+                // oozing smoothly out from underneath the black pill at 120Hz (matches preview Image #1).
+                LiquidDropletMorphLayer(
+                    progress: p,
+                    cutout: cutout,
+                    targetCardSize: controller.measuredCardSize
+                )
+
+                // Layer 3 (Top): Solid #000000 NetEase-style compact Dynamic Island pill seamlessly
+                // absorbing the hardware camera pill — click to smoothly drip open / pull back in.
+                ZStack {
+                    Capsule(style: .continuous)
+                        .fill(Color.black)
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(
+                                    ThemePalette.iceWhite.opacity(controller.isHoveringPill ? 0.22 : 0.08),
+                                    lineWidth: 0.6
+                                )
+                        )
+
+                    DynamicIslandCompactContent(
+                        cutout: cutout,
+                        activeSummary: activeSummary,
+                        availableSummaries: availableAgents,
+                        fallbackAgent: activeAgent
                     )
+                }
+                .frame(width: cutout.compactPillWidth, height: cutout.pillHeight)
+                .contentShape(Capsule())
+                .scaleEffect(
+                    x: pillHoverScale - pillStretch * 0.35,
+                    y: pillHoverScale + pillStretch,
+                    anchor: .top
+                )
+                .shadow(color: Color.black.opacity(0.24), radius: 6, y: 2)
+                .padding(.top, cutout.pillTopInset)
+                .onHover { hovering in
+                    controller.isHoveringPill = hovering
+                }
+                .onTapGesture {
+                    controller.toggleExpanded()
+                }
+                .help(controller.isExpanded ? "Click Dynamic Island to pull back in" : "Click Dynamic Island to open")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    private var dynamicIslandGlassCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // Header inside the Liquid Glass card below the black pill
+            HStack(spacing: 8) {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [ThemePalette.skyBlue, ThemePalette.hotPink],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 8, height: 8)
+                        .shadow(color: ThemePalette.skyBlue.opacity(0.65), radius: 4)
+
+                    Text("NotchRelay")
+                        .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(ThemePalette.primaryText(colorScheme))
+
+                    if bridge.demoMode {
+                        Text("DEMO")
+                            .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                            .foregroundStyle(ThemePalette.iceWhite)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(ThemePalette.hotPink.opacity(0.90), in: Capsule())
+                    } else if let active = bridge.report?.activeSession, let ws = active.workspace, !ws.isEmpty {
+                        Button {
+                            let optionPressed = NSEvent.modifierFlags.contains(.option)
+                            bridge.openWorkspace(ws, copyOnly: optionPressed)
+                        } label: {
+                            HStack(spacing: 3.5) {
+                                Image(systemName: "folder.fill")
+                                    .font(.system(size: 8.5))
+                                    .foregroundStyle(ThemePalette.skyBlue)
+                                Text(Formatters.shortWorkspace(ws))
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(
+                                controller.isHoveringWorkspace ? ThemePalette.chipFill(colorScheme) : Color.clear,
+                                in: Capsule()
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .onHover { controller.isHoveringWorkspace = $0 }
+                        .help("Click to open workspace in Finder · ⌥Click to copy path")
+                    }
+                }
+
+                Spacer(minLength: 6)
+
+                windowSwitcher
+                modeQuickButtons(current: .dynamicIsland)
+
+                iconChipButton(
+                    systemName: controller.isPinned ? "pin.fill" : "pin",
+                    active: controller.isPinned,
+                    help: controller.isPinned ? "Unpin Dynamic Island" : "Pin open (disable click-outside close)"
+                ) {
+                    controller.togglePinned()
+                }
+
+                iconChipButton(
+                    systemName: "chevron.up",
+                    active: false,
+                    help: "Pull back into Dynamic Island"
+                ) {
+                    controller.collapse()
+                }
             }
 
-            // 3. Hardware-aligned floating pill trigger (always clickable / hoverable).
-            DynamicIslandPillTrigger(
-                cutout: controller.cutout,
-                activeAgent: activeAgent,
-                headlinePercent: headlinePercent,
-                isExpanded: controller.isExpanded,
-                isHovering: controller.isHoveringPill
-            ) {
-                controller.toggleExpanded()
+            sharedGaugeSection
+
+            Divider()
+                .overlay(ThemePalette.divider(colorScheme))
+
+            HandoffActionsView(bridge: bridge, compact: false)
+
+            if let toast = bridge.toastMessage {
+                toastBanner(toast)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .onHover { hovering in
-            controller.handleHover(hovering)
+        .padding(.vertical, 13)
+        .padding(.horizontal, 16)
+        .frame(minWidth: 452)
+        .fixedSize(horizontal: true, vertical: true)
+        .background {
+            LiquidGlassSurface(cornerRadius: 28)
         }
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .background(
+            GeometryReader { geo in
+                Color.clear.preference(key: HUDContentSizeKey.self, value: geo.size)
+            }
+        )
     }
 
     // MARK: - Mode 2: Standalone Horizontal Liquid Glass Capsule (Image #1 Style)
 
     private var horizontalDockModeView: some View {
         ZStack(alignment: .top) {
-            horizontalGlassCard(isIslandCard: false)
+            horizontalGlassCard
                 .shadow(
                     color: colorScheme == .dark
                         ? Color.black.opacity(0.30)
@@ -130,11 +266,9 @@ struct NotchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private func horizontalGlassCard(isIslandCard: Bool) -> some View {
+    private var horizontalGlassCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // Top bar
             HStack(spacing: 8) {
-                // Brand gem + title / workspace
                 HStack(spacing: 6) {
                     Circle()
                         .fill(
@@ -190,25 +324,15 @@ struct NotchView: View {
                 Spacer(minLength: 6)
 
                 windowSwitcher
-                modeQuickButtons(current: isIslandCard ? .dynamicIsland : .horizontal)
+                modeQuickButtons(current: .horizontal)
 
-                if isIslandCard {
-                    iconChipButton(
-                        systemName: controller.isPinned ? "pin.fill" : "pin",
-                        active: controller.isPinned,
-                        help: controller.isPinned ? "Unpin Dynamic Island" : "Pin Dynamic Island open"
-                    ) {
-                        controller.togglePinned()
-                    }
-                } else {
-                    iconChipButton(
-                        systemName: controller.showHorizontalHandoff ? "chevron.up" : "chevron.down",
-                        active: false,
-                        help: controller.showHorizontalHandoff ? "Hide Quick Handoff" : "Show Quick Handoff"
-                    ) {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                            controller.showHorizontalHandoff.toggle()
-                        }
+                iconChipButton(
+                    systemName: controller.showHorizontalHandoff ? "chevron.up" : "chevron.down",
+                    active: false,
+                    help: controller.showHorizontalHandoff ? "Hide Quick Handoff" : "Show Quick Handoff"
+                ) {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                        controller.showHorizontalHandoff.toggle()
                     }
                 }
 
@@ -221,94 +345,9 @@ struct NotchView: View {
                 }
             }
 
-            if let error = bridge.lastError {
-                Text(error)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(ThemePalette.hotPink)
-                    .lineLimit(2)
-            }
+            sharedGaugeSection
 
-            // Individual Brand-Icon Circular Progress Rings (Image #1 layout)
-            if !gaugeEntries.isEmpty {
-                HStack(spacing: 10) {
-                    ForEach(gaugeEntries) { entry in
-                        HorizontalGaugeTile(
-                            entry: entry,
-                            isSelected: controller.selectedAgent == entry.agent,
-                            isHovered: controller.hoveredTileID == entry.id,
-                            onHoverChange: { inside in
-                                controller.hoveredTileID = inside ? entry.id : (controller.hoveredTileID == entry.id ? nil : controller.hoveredTileID)
-                            }
-                        ) {
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.80)) {
-                                if controller.selectedAgent == entry.agent {
-                                    controller.selectedAgent = nil
-                                } else {
-                                    controller.selectedAgent = entry.agent
-                                }
-                            }
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity)
-            } else if bridge.report == nil {
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text("Loading local subscriptions…")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(ThemePalette.secondaryText(colorScheme))
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 24)
-            } else {
-                VStack(spacing: 4) {
-                    Text("No active local subscriptions detected")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(ThemePalette.primaryText(colorScheme))
-                    Text("Use Antigravity, Codex CLI, or Claude Code locally — or toggle Demo Mode.")
-                        .font(.system(size: 10))
-                        .foregroundStyle(ThemePalette.secondaryText(colorScheme))
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 20)
-            }
-
-            // Optional inline detail strip when a user clicks a ring tile
-            if let sel = controller.selectedAgent,
-               let summary = availableAgents.first(where: { $0.agent == sel }) {
-                HStack(spacing: 10) {
-                    Text(summary.displayName)
-                        .font(.system(size: 10.5, weight: .bold))
-                        .foregroundStyle(ThemePalette.primaryText(colorScheme))
-
-                    Text("\(Formatters.tokens(summary.tokens.totalTokens)) tok · \(summary.sessionCount) sess")
-                        .font(.system(size: 10, weight: .medium))
-                        .monospacedDigit()
-                        .foregroundStyle(ThemePalette.secondaryText(colorScheme))
-
-                    Spacer()
-
-                    if let cost = summary.tokens.costUSD, cost > 0 {
-                        Text(String(format: "$%.3f", cost))
-                            .font(.system(size: 10, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(ThemePalette.hotPink)
-                    } else if let model = summary.latestSession?.model {
-                        Text(model)
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(ThemePalette.skyBlue)
-                            .lineLimit(1)
-                    }
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(ThemePalette.chipFill(colorScheme), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-
-            // Quick Handoff footer
-            if isIslandCard || controller.showHorizontalHandoff {
+            if controller.showHorizontalHandoff {
                 Divider()
                     .overlay(ThemePalette.divider(colorScheme))
 
@@ -326,9 +365,7 @@ struct NotchView: View {
         .background {
             ZStack {
                 LiquidGlassSurface(cornerRadius: 28)
-                if !isIslandCard {
-                    WindowDragArea()
-                }
+                WindowDragArea()
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
@@ -337,6 +374,93 @@ struct NotchView: View {
                 Color.clear.preference(key: HUDContentSizeKey.self, value: geo.size)
             }
         )
+    }
+
+    @ViewBuilder
+    private var sharedGaugeSection: some View {
+        if let error = bridge.lastError {
+            Text(error)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(ThemePalette.hotPink)
+                .lineLimit(2)
+        }
+
+        if !gaugeEntries.isEmpty {
+            HStack(spacing: 10) {
+                ForEach(gaugeEntries) { entry in
+                    HorizontalGaugeTile(
+                        entry: entry,
+                        isSelected: controller.selectedAgent == entry.agent,
+                        isHovered: controller.hoveredTileID == entry.id,
+                        onHoverChange: { inside in
+                            controller.hoveredTileID = inside ? entry.id : (controller.hoveredTileID == entry.id ? nil : controller.hoveredTileID)
+                        }
+                    ) {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.80)) {
+                            if controller.selectedAgent == entry.agent {
+                                controller.selectedAgent = nil
+                            } else {
+                                controller.selectedAgent = entry.agent
+                            }
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
+        } else if bridge.report == nil {
+            HStack(spacing: 8) {
+                ProgressView()
+                    .controlSize(.small)
+                Text("Loading local subscriptions…")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 24)
+        } else {
+            VStack(spacing: 4) {
+                Text("No active local subscriptions detected")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(ThemePalette.primaryText(colorScheme))
+                Text("Use Antigravity, Codex CLI, or Claude Code locally — or toggle Demo Mode.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 20)
+        }
+
+        if let sel = controller.selectedAgent,
+           let summary = availableAgents.first(where: { $0.agent == sel }) {
+            HStack(spacing: 10) {
+                Text(summary.displayName)
+                    .font(.system(size: 10.5, weight: .bold))
+                    .foregroundStyle(ThemePalette.primaryText(colorScheme))
+
+                Text("\(Formatters.tokens(summary.tokens.totalTokens)) tok · \(summary.sessionCount) sess")
+                    .font(.system(size: 10, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+
+                Spacer()
+
+                if let cost = summary.tokens.costUSD, cost > 0 {
+                    Text(String(format: "$%.3f", cost))
+                        .font(.system(size: 10, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(ThemePalette.hotPink)
+                } else if let model = summary.latestSession?.model {
+                    Text(model)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(ThemePalette.skyBlue)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(ThemePalette.chipFill(colorScheme), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .transition(.opacity.combined(with: .move(edge: .top)))
+        }
     }
 
     // MARK: - Mode 3: Vertical Liquid Glass Dock + Auto-Side Detail Card (Image #2 Style)
@@ -400,7 +524,6 @@ struct NotchView: View {
 
     private var verticalDockRail: some View {
         VStack(spacing: 6) {
-            // Subtle top drag handle
             Capsule()
                 .fill(ThemePalette.tertiaryText(colorScheme))
                 .frame(width: 28, height: 3)
@@ -435,7 +558,6 @@ struct NotchView: View {
                 .overlay(ThemePalette.divider(colorScheme))
                 .padding(.horizontal, 4)
 
-            // Compact bottom controls (switch to Horizontal / Dynamic Island / Refresh)
             HStack(spacing: 6) {
                 iconChipButton(
                     systemName: HUDLayoutMode.horizontal.systemImage,

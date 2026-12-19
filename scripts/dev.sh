@@ -67,6 +67,7 @@ stop_app() {
     sleep 0.2
     ok "Stopped running NotchRelay"
   fi
+  pkill -x NotchRelayLiveExtension 2>/dev/null || true
 }
 
 # Fast incremental .app assembly (debug Swift build + reuses existing AppIcon.icns)
@@ -103,9 +104,13 @@ fast_build_app() {
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.2.1-dev</string>
+    <string>0.3.0-dev</string>
+    <key>CFBundleSupportedPlatforms</key>
+    <array>
+        <string>MacOSX</string>
+    </array>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>300</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>
@@ -116,6 +121,9 @@ fast_build_app() {
 </plist>
 PLIST
   fi
+  if [ -x "$ROOT_DIR/scripts/build-live-activity.sh" ]; then
+    "$ROOT_DIR/scripts/build-live-activity.sh" "$APP_DIR" debug
+  fi
   ok "Updated $APP_DIR"
 }
 
@@ -124,12 +132,12 @@ launch_app() {
   stop_app
   if [ "$demo_mode" = "1" ]; then
     info "Launching NotchRelay in Demo Mode (logs: $DEV_LOG)..."
-    nohup env NOTCHRELAY_DEMO=1 "$APP_DIR/Contents/MacOS/NotchRelay" >"$DEV_LOG" 2>&1 </dev/null &
+    open -n -a "$APP_DIR" --env NOTCHRELAY_DEMO=1
   else
     info "Launching NotchRelay (logs: $DEV_LOG)..."
-    nohup "$APP_DIR/Contents/MacOS/NotchRelay" >"$DEV_LOG" 2>&1 </dev/null &
+    open -n -a "$APP_DIR"
   fi
-  sleep 0.4
+  sleep 0.6
   if pgrep -x NotchRelay >/dev/null 2>&1; then
     ok "NotchRelay is running (PID $(pgrep -x NotchRelay | head -n 1))"
   else
