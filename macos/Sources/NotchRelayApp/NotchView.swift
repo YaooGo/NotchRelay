@@ -68,13 +68,14 @@ struct NotchView: View {
             let cutout = controller.cutout
             let targetTopY = controller.dropletCardEndTopY
 
-            let cardT = min(max((p - 0.28) / 0.66, 0), 1)
-            let cardEase = 1.0 - pow(1.0 - cardT, 3.0)
-            let settleOvershoot = sin(cardT * .pi) * 0.010
-            let cardScaleX = 0.62 + 0.38 * cardEase + settleOvershoot
-            let cardScaleY = 0.46 + 0.54 * cardEase + settleOvershoot
-            let cardOffsetY = -(1.0 - cardEase) * 32.0
-            let cardOpacity = Double(min(max((p - 0.26) / 0.34, 0), 1))
+            let cardT = min(max((p - 0.30) / 0.70, 0), 1)
+            let cardEase = cardT * cardT * (3.0 - 2.0 * cardT)
+            // Inverse-coupled damped harmonic jelly settle (matches droplet volume conservation)
+            let jelly = sin(cardT * .pi * 1.85) * exp(-4.8 * cardT) * 0.024
+            let cardScaleX = (0.58 + 0.42 * cardEase) * (1.0 + jelly)
+            let cardScaleY = (0.44 + 0.56 * cardEase) * (1.0 - jelly * 0.78)
+            let cardOffsetY = -(1.0 - cardEase) * 34.0
+            let cardOpacity = Double(min(max((p - 0.28) / 0.34, 0), 1))
 
             ZStack(alignment: .top) {
                 // Layer 1: Always keep the Horizontal Liquid Glass Card mounted during transition
@@ -113,14 +114,14 @@ struct NotchView: View {
             let p = controller.currentDropletProgress(at: timeline.date)
             let cutout = controller.cutout
 
-            // Card materializes smoothly out of the blooming liquid droplet (p in 0.28 ... 1.00).
-            let cardT = min(max((p - 0.28) / 0.66, 0), 1)
-            let cardEase = 1.0 - pow(1.0 - cardT, 3.0)
-            let settleOvershoot = sin(cardT * .pi) * 0.012
-            let cardScaleX = 0.60 + 0.40 * cardEase + settleOvershoot
-            let cardScaleY = 0.44 + 0.56 * cardEase + settleOvershoot
-            let cardOffsetY = -(1.0 - cardEase) * 30.0
-            let cardOpacity = Double(min(max((p - 0.26) / 0.34, 0), 1))
+            // Card materializes smoothly out of the blooming liquid droplet with subtle jelly settle.
+            let cardT = min(max((p - 0.30) / 0.70, 0), 1)
+            let cardEase = cardT * cardT * (3.0 - 2.0 * cardT)
+            let jelly = sin(cardT * .pi * 1.85) * exp(-4.8 * cardT) * 0.024
+            let cardScaleX = (0.56 + 0.44 * cardEase) * (1.0 + jelly)
+            let cardScaleY = (0.42 + 0.58 * cardEase) * (1.0 - jelly * 0.78)
+            let cardOffsetY = -(1.0 - cardEase) * 32.0
+            let cardOpacity = Double(min(max((p - 0.28) / 0.34, 0), 1))
 
             // Subtle elastic stretch on the black pill while the droplet pulls away from its underside.
             let pillStretch = sin(min(p * 1.6, 1.0) * .pi) * 0.055

@@ -165,16 +165,18 @@ final class NotchWindowController: ObservableObject {
         }
         let elapsed = date.timeIntervalSinceReferenceDate - animStartTime
         let rawT = min(max(elapsed / max(animDuration, 0.01), 0), 1)
-        // Smooth organic liquid curve (gentle acceleration out of pill, silky cushioned landing).
+        // Single-stage viscous fluid curve (LiquidDropletMorphLayer drives per-channel spring & pinch).
         let eased: Double
         if animToProgress > animFromProgress {
-            // Opening: silky quartic ease-out with zero abrupt stop
-            eased = 1.0 - pow(1.0 - rawT, 3.4)
+            // Opening: organic viscous swell out of pill -> smooth glide -> velvety deceleration
+            // Quintic S-curve blended with gentle ease-out so early pull feels fluid, not snappy.
+            let quintic = rawT * rawT * rawT * (rawT * (rawT * 6.0 - 15.0) + 10.0)
+            let easeOut = 1.0 - pow(1.0 - rawT, 2.4)
+            eased = 0.45 * quintic + 0.55 * easeOut
         } else {
-            // Closing: cohesive cubic ease-in-out pull-back straight into the Dynamic Island
-            eased = rawT < 0.5
-                ? 4.0 * rawT * rawT * rawT
-                : 1.0 - pow(-2.0 * rawT + 2.0, 3.0) / 2.0
+            // Closing: gentle inward suction -> rapid cohesive slurp back into the Dynamic Island
+            let quintic = rawT * rawT * rawT * (rawT * (rawT * 6.0 - 15.0) + 10.0)
+            eased = quintic
         }
         return animFromProgress + (animToProgress - animFromProgress) * CGFloat(eased)
     }
@@ -287,7 +289,7 @@ final class NotchWindowController: ObservableObject {
                     panel.orderFrontRegardless()
                 }
                 CATransaction.commit()
-                startDropletAnimation(to: 0.0, duration: 0.38, from: 1.0) { [weak self] in
+                startDropletAnimation(to: 0.0, duration: 0.46, from: 1.0) { [weak self] in
                     guard let self, self.layoutMode == .dynamicIsland else { return }
                     CATransaction.begin()
                     CATransaction.setDisableActions(true)
@@ -330,7 +332,7 @@ final class NotchWindowController: ObservableObject {
                     panel.orderFrontRegardless()
                 }
                 CATransaction.commit()
-                startDropletAnimation(to: 1.0, duration: 0.48, from: 0.0) { [weak self] in
+                startDropletAnimation(to: 1.0, duration: 0.56, from: 0.0) { [weak self] in
                     guard let self, self.layoutMode == .horizontal else { return }
                     CATransaction.begin()
                     CATransaction.setDisableActions(true)

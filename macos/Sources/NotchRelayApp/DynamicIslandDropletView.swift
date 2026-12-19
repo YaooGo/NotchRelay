@@ -64,150 +64,273 @@ struct DisplayCutoutGeometry: Equatable, Sendable {
     }
 }
 
-/// True 120fps GPU-accelerated Apple-style liquid droplet metaball layer.
+/// True 120fps GPU-accelerated Apple Liquid Glass droplet metaball layer.
 ///
-/// Uses a blurred + `alphaThreshold` SwiftUI `Canvas` as a crisp silhouette `.mask` over a
-/// luminous Ice White (#FCFFFF) -> Sky Blue (#0593C6) -> Hot Pink (#D83995) gradient, producing
-/// authentic concave liquid meniscus shoulders pulling smoothly out from beneath the black pill.
+/// Models 3-stage viscous fluid physics (surface-tension swell -> concave meniscus neck pinch
+/// with micro-rebound bead -> volume-conserving jelly bloom) paired with a Fresnel specular glass
+/// rim, flowing vertical fluted light ribs, and a gliding caustic belly reflection.
 struct LiquidDropletMorphLayer: View {
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var skyManager = CircadianSkyManager.shared
 
-    /// Linear normalized animation progress in `[0, 1]`.
+    /// Normalized fluid animation progress in `[0, 1]` (0 = inside Dynamic Island pill, 1 = landed card).
     let progress: CGFloat
     let cutout: DisplayCutoutGeometry
     let targetCardSize: CGSize
     var endTopYOverride: CGFloat? = nil
+
+    private struct DropletGeometry {
+        let anchorRect: CGRect
+        let upperNeckRect: CGRect?
+        let lowerNeckRect: CGRect?
+        let reboundBeadRect: CGRect?
+        let dropRect: CGRect
+        let dropCorner: CGFloat
+    }
+
+    private func computeGeometry(in size: CGSize, p: CGFloat, inset: CGFloat) -> DropletGeometry {
+        let midX = size.width / 2.0
+        let cardW = max(targetCardSize.width, 452)
+        let cardH = max(targetCardSize.height, 210)
+
+        // Smooth viscous progression channels (volume-conserving vertical pull -> lateral bloom)
+        let posT = 1.0 - pow(1.0 - p, 2.55)
+        let widthT = pow(p, 1.35) * (3.0 - 2.0 * pow(p, 1.35))
+        let heightT = 1.0 - pow(1.0 - p, 2.05)
+
+        // Subtle inverse-coupled damped jelly settle as the droplet lands into the card footprint
+        let settlePhase = max(0, (p - 0.56) / 0.44)
+        let jelly = sin(settlePhase * .pi * 1.85) * exp(-4.8 * settlePhase) * 0.028
+
+        // 1. Anchor reservoir tucked cleanly behind the black Dynamic Island pill
+        let anchorPull = sin(min(p / 0.62, 1.0) * .pi)
+        let anchorW = min(cutout.compactPillWidth * 0.76, 134) * (1.0 - 0.14 * anchorPull)
+        let anchorH = cutout.pillHeight + anchorPull * 10.0
+        let anchorRect = CGRect(
+            x: midX - anchorW / 2.0,
+            y: cutout.pillTopInset + 1.0,
+            width: anchorW,
+            height: anchorH
+        ).insetBy(dx: inset, dy: inset)
+
+        // 2. Main liquid droplet belly (starts compact & elongated vertically, blooms smoothly into card)
+        let startW: CGFloat = 72
+        let startH: CGFloat = 34
+        let verticalStretch = sin(min(p / 0.58, 1.0) * .pi) * 26.0
+        let rawDropW = (startW + (cardW - startW) * widthT) * (1.0 + jelly)
+        let rawDropH = (startH + (cardH - startH) * heightT + verticalStretch * (1.0 - widthT)) * (1.0 - jelly * 0.75)
+
+        let startTopY = cutout.pillTopInset + 5.0
+        let endTopY = endTopYOverride ?? cutout.expandedCardTopY
+        let dropTopY = startTopY + (endTopY - startTopY) * min(1.0, posT * 1.08)
+
+        let dropRect = CGRect(
+            x: midX - rawDropW / 2.0,
+            y: dropTopY,
+            width: rawDropW,
+            height: rawDropH
+        ).insetBy(dx: inset, dy: inset)
+
+        // 3. Two-part hourglass meniscus neck that stretches, thins, and pinches off cleanly at p ≈ 0.54
+        let neckActive = p > 0.015 && p < 0.58
+        var upperNeck: CGRect? = nil
+        var lowerNeck: CGRect? = nil
+        if neckActive {
+            let u = min(max((p - 0.015) / 0.565, 0), 1)
+            // Thickest right as the drop swells out (u ≈ 0.28), then tapers smoothly to a fine waist
+            let waist = pow(sin(u * .pi), 0.78) * (1.0 - 0.42 * u)
+            let spanTop = cutout.pillBottomY - 10.0
+            let spanBottom = dropTopY + min(rawDropH * 0.34, 34.0)
+            let spanH = max(12.0, spanBottom - spanTop)
+
+            let upperW = max(14.0, anchorW * 0.74 * waist)
+            upperNeck = CGRect(
+                x: midX - upperW / 2.0,
+                y: spanTop,
+                width: upperW,
+                height: spanH * 0.58
+            ).insetBy(dx: inset * 0.85, dy: inset * 0.5)
+
+            let lowerW = max(12.0, min(rawDropW * 0.54, anchorW * 0.62) * waist)
+            lowerNeck = CGRect(
+                x: midX - lowerW / 2.0,
+                y: spanTop + spanH * 0.36,
+                width: lowerW,
+                height: spanH * 0.64
+            ).insetBy(dx: inset * 0.85, dy: inset * 0.5)
+        }
+
+        // 4. Tiny surface-tension rebound bead snapping back into the pill right after neck pinch
+        var beadRect: CGRect? = nil
+        if p > 0.44 && p < 0.70 {
+            let bu = (p - 0.44) / 0.26
+            let beadScale = sin(bu * .pi)
+            let beadD = max(6.0, 18.0 * beadScale) - inset * 1.4
+            if beadD > 2.0 {
+                let beadY = (cutout.pillBottomY + 12.0) - bu * 16.0
+                beadRect = CGRect(
+                    x: midX - beadD / 2.0,
+                    y: beadY - beadD / 2.0,
+                    width: beadD,
+                    height: beadD
+                )
+            }
+        }
+
+        let dropCorner = max(8.0, min(dropRect.height / 2.0, 36.0 + (1.0 - widthT) * 26.0) - inset)
+
+        return DropletGeometry(
+            anchorRect: anchorRect,
+            upperNeckRect: upperNeck,
+            lowerNeckRect: lowerNeck,
+            reboundBeadRect: beadRect,
+            dropRect: dropRect,
+            dropCorner: dropCorner
+        )
+    }
+
+    private func metaballMask(p: CGFloat, inset: CGFloat) -> some View {
+        Canvas { ctx, size in
+            let g = computeGeometry(in: size, p: p, inset: inset)
+            ctx.drawLayer { layer in
+                layer.addFilter(.alphaThreshold(min: 0.46, color: .white))
+                layer.addFilter(.blur(radius: 13))
+
+                if g.anchorRect.width > 2, g.anchorRect.height > 2 {
+                    layer.fill(
+                        Path(roundedRect: g.anchorRect, cornerRadius: g.anchorRect.height / 2.0),
+                        with: .color(.white)
+                    )
+                }
+                if let upper = g.upperNeckRect, upper.width > 2, upper.height > 2 {
+                    layer.fill(
+                        Path(roundedRect: upper, cornerRadius: min(upper.width, upper.height) / 2.0),
+                        with: .color(.white)
+                    )
+                }
+                if let lower = g.lowerNeckRect, lower.width > 2, lower.height > 2 {
+                    layer.fill(
+                        Path(roundedRect: lower, cornerRadius: min(lower.width, lower.height) / 2.0),
+                        with: .color(.white)
+                    )
+                }
+                if let bead = g.reboundBeadRect, bead.width > 2, bead.height > 2 {
+                    layer.fill(
+                        Path(ellipseIn: bead),
+                        with: .color(.white)
+                    )
+                }
+                if g.dropRect.width > 2, g.dropRect.height > 2 {
+                    layer.fill(
+                        Path(roundedRect: g.dropRect, cornerRadius: g.dropCorner),
+                        with: .color(.white)
+                    )
+                }
+            }
+        }
+    }
 
     var body: some View {
         let p = min(max(progress, 0), 1)
         let sky = skyManager.palette
         let isDark = colorScheme == .dark
 
-        // Visible during the entire liquid transition (ooze out -> meniscus pinch -> dissolve into glass).
+        // Smooth organic crossfade: instant silky appearance out of the pill, seamless melt into glass card.
         let liquidOpacity: Double = {
             if p <= 0.004 || p >= 0.94 { return 0 }
-            let fadeIn = min(p / 0.10, 1.0)
-            let fadeOut = p > 0.52 ? max(0, 1.0 - (p - 0.52) / 0.40) : 1.0
-            return Double(fadeIn * fadeOut) * 0.95
+            let fadeIn = min(p / 0.09, 1.0)
+            let fadeOut = p > 0.48 ? max(0, 1.0 - (p - 0.48) / 0.44) : 1.0
+            let smoothOut = fadeOut * fadeOut * (3.0 - 2.0 * fadeOut)
+            return Double(fadeIn * smoothOut) * 0.97
         }()
 
         if liquidOpacity > 0.005 {
-            // Smooth ease-out curve for the droplet descent & bloom.
-            let dropEase = 1.0 - pow(1.0 - p, 2.6)
-            let cardW = max(targetCardSize.width, 452)
-            let cardH = max(targetCardSize.height, 210)
-
-            // Unified Circadian Liquid Glass droplet (obsidian -> sky -> warm sun glow matching Island & HUD)
             ZStack {
-                if isDark {
-                    LinearGradient(
-                        stops: [
-                            .init(color: Color.black.opacity(0.96), location: 0.0),
-                            .init(color: sky.zenith.color.opacity(0.92), location: 0.38),
-                            .init(color: sky.midSky.color.opacity(0.90), location: 0.70),
-                            .init(color: sky.horizonSun.color.opacity(0.92), location: 1.0)
-                        ],
-                        startPoint: UnitPoint(x: 0.5, y: 0.0),
-                        endPoint: UnitPoint(x: sky.sunX, y: 1.0)
-                    )
-                } else {
-                    LinearGradient(
-                        stops: [
-                            .init(color: ThemePalette.iceWhite.opacity(0.96), location: 0.0),
-                            .init(color: sky.midSky.color.opacity(0.88), location: 0.48),
-                            .init(color: sky.horizonSun.color.opacity(0.90), location: 1.0)
-                        ],
-                        startPoint: UnitPoint(x: 0.45, y: 0.05),
-                        endPoint: UnitPoint(x: sky.sunX, y: 0.96)
-                    )
-                }
-
-                // Curved liquid glass specular highlight along the stretching droplet shoulder
-                RadialGradient(
-                    colors: [
-                        ThemePalette.iceWhite.opacity(isDark ? 0.34 : 0.72),
-                        Color.clear
+                // Pass 1: Luminous Apple Liquid Glass Fresnel outer rim (follows every concave meniscus curve)
+                LinearGradient(
+                    stops: [
+                        .init(color: ThemePalette.iceWhite.opacity(isDark ? 0.62 : 0.92), location: 0.0),
+                        .init(color: ThemePalette.skyHighlight.opacity(isDark ? 0.48 : 0.65), location: 0.34),
+                        .init(color: sky.midSky.color.opacity(isDark ? 0.30 : 0.45), location: 0.68),
+                        .init(color: ThemePalette.iceWhite.opacity(isDark ? 0.44 : 0.78), location: 1.0)
                     ],
-                    center: UnitPoint(x: 0.46, y: 0.22),
-                    startRadius: 2,
-                    endRadius: 150
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
                 )
-            }
-            .mask {
-                Canvas { ctx, size in
-                    let midX = size.width / 2.0
+                .mask { metaballMask(p: p, inset: 0) }
 
-                    // 1. Anchor blob tucked right behind the Dynamic Island pill so concave meniscus
-                    //    shoulders pull seamlessly out of the island bottom edge.
-                    let anchorW = min(cutout.compactPillWidth * 0.78, 132)
-                    let neckPull = sin(min(p / 0.74, 1.0) * .pi)
-                    let anchorH = cutout.pillHeight + neckPull * 12.0
-                    let anchorRect = CGRect(
-                        x: midX - anchorW / 2.0,
-                        y: cutout.pillTopInset + 1.0,
-                        width: anchorW,
-                        height: anchorH
-                    )
-
-                    // 2. Main liquid droplet oozing down from underneath the Dynamic Island and
-                    //    swelling organically into the Horizontal Liquid Glass card's exact footprint.
-                    let startW: CGFloat = 86
-                    let midBoost = sin(min(p / 0.80, 1.0) * .pi) * 38.0
-                    let dropW = startW + (cardW - startW) * pow(dropEase, 1.32) + midBoost * (1.0 - dropEase)
-                    let startH: CGFloat = 32
-                    let dropH = startH + (cardH - startH) * pow(dropEase, 1.50) + neckPull * 28.0
-
-                    let startTopY = cutout.pillTopInset + 6.0
-                    let endTopY = endTopYOverride ?? cutout.expandedCardTopY
-                    let dropTopY = startTopY + (endTopY - startTopY) * min(1.0, dropEase * 1.15)
-
-                    let dropRect = CGRect(
-                        x: midX - dropW / 2.0,
-                        y: dropTopY,
-                        width: dropW,
-                        height: dropH
-                    )
-
-                    // 3. Elastic liquid meniscus bridge connecting the island underside and droplet
-                    //    shoulders, pinching off cleanly with surface tension around p ≈ 0.65.
-                    let bridgeStrength = max(0, sin(min(p / 0.68, 1.0) * .pi))
-                    let bridgeW = max(26, anchorW * 0.90 * bridgeStrength)
-                    let bridgeTop = cutout.pillBottomY - 12.0
-                    let bridgeBottom = dropTopY + min(dropH * 0.44, 38.0)
-                    let bridgeH = max(14, bridgeBottom - bridgeTop)
-                    let bridgeRect = CGRect(
-                        x: midX - bridgeW / 2.0,
-                        y: bridgeTop,
-                        width: bridgeW,
-                        height: bridgeH
-                    )
-
-                    // Crisp GPU metaball merge: blur + alphaThreshold fuses overlapping blobs
-                    // into smooth concave liquid shoulders with zero sharp corners.
-                    ctx.drawLayer { layer in
-                        layer.addFilter(.alphaThreshold(min: 0.45, color: .white))
-                        layer.addFilter(.blur(radius: 12))
-
-                        layer.fill(
-                            Path(roundedRect: anchorRect, cornerRadius: anchorH / 2.0),
-                            with: .color(.white)
+                // Pass 2: Inset translucent Circadian Liquid Core + Flowing Vertical Fluted Glass Ribs + Caustic Glints
+                ZStack {
+                    if isDark {
+                        LinearGradient(
+                            stops: [
+                                .init(color: Color.black.opacity(0.95), location: 0.0),
+                                .init(color: Color(red: 0.04, green: 0.08, blue: 0.14).opacity(0.94), location: 0.24),
+                                .init(color: sky.zenith.color.opacity(0.90), location: 0.54),
+                                .init(color: sky.midSky.color.opacity(0.86), location: 0.80),
+                                .init(color: sky.horizonSun.color.opacity(0.88), location: 1.0)
+                            ],
+                            startPoint: UnitPoint(x: 0.5, y: 0.0),
+                            endPoint: UnitPoint(x: sky.sunX, y: 1.0)
                         )
-                        if bridgeStrength > 0.04 {
-                            layer.fill(
-                                Path(roundedRect: bridgeRect, cornerRadius: min(bridgeW, bridgeH) / 2.0),
-                                with: .color(.white)
-                            )
-                        }
-                        let dropCorner = min(dropH / 2.0, 36.0 + (1.0 - dropEase) * 20.0)
-                        layer.fill(
-                            Path(roundedRect: dropRect, cornerRadius: dropCorner),
-                            with: .color(.white)
+                    } else {
+                        LinearGradient(
+                            stops: [
+                                .init(color: ThemePalette.iceWhite.opacity(0.96), location: 0.0),
+                                .init(color: sky.midSky.color.opacity(0.82), location: 0.52),
+                                .init(color: sky.horizonSun.color.opacity(0.84), location: 1.0)
+                            ],
+                            startPoint: UnitPoint(x: 0.45, y: 0.04),
+                            endPoint: UnitPoint(x: sky.sunX, y: 0.96)
                         )
                     }
+
+                    // Flowing vertical fluted glass refraction ribs tying the droplet to the main glass card
+                    Canvas { ctx, size in
+                        let ribPitch: CGFloat = 11.0
+                        let drift = p * 8.0
+                        let cols = Int(ceil(size.width / ribPitch))
+                        for i in 0...cols {
+                            let x = CGFloat(i) * ribPitch + drift.truncatingRemainder(dividingBy: ribPitch)
+                            let norm = (x / max(size.width, 1)) - 0.5
+                            let centerBoost = max(0.18, 1.0 - abs(norm) * 1.9)
+                            let alpha = (isDark ? 0.085 : 0.14) * centerBoost
+                            let rect = CGRect(x: x, y: 0, width: 3.2, height: size.height)
+                            ctx.fill(Path(rect), with: .color(ThemePalette.iceWhite.opacity(alpha)))
+                        }
+                    }
+
+                    // Gliding upper-shoulder wet glass specular highlight
+                    RadialGradient(
+                        colors: [
+                            ThemePalette.iceWhite.opacity(isDark ? 0.36 : 0.78),
+                            ThemePalette.skyHighlight.opacity(isDark ? 0.12 : 0.22),
+                            Color.clear
+                        ],
+                        center: UnitPoint(x: 0.44, y: 0.12 + Double(p) * 0.18),
+                        startRadius: 2,
+                        endRadius: 145
+                    )
+
+                    // Bottom droplet belly lens caustic focus
+                    RadialGradient(
+                        colors: [
+                            sky.horizonSun.color.opacity(isDark ? 0.34 : 0.42),
+                            ThemePalette.iceWhite.opacity(isDark ? 0.16 : 0.32),
+                            Color.clear
+                        ],
+                        center: UnitPoint(x: 0.50, y: 0.28 + Double(p) * 0.52),
+                        startRadius: 4,
+                        endRadius: 120
+                    )
                 }
+                .mask { metaballMask(p: p, inset: 1.35) }
             }
-            .shadow(color: sky.midSky.color.opacity(0.38 * liquidOpacity), radius: 18, y: 8)
+            .shadow(
+                color: (isDark ? sky.midSky.color : ThemePalette.skyBlue).opacity(0.32 * liquidOpacity),
+                radius: 20,
+                y: 9
+            )
             .opacity(liquidOpacity)
             .allowsHitTesting(false)
         }
