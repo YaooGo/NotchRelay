@@ -91,7 +91,7 @@ cat > "$FW_DIR/Versions/A/Resources/Info.plist" <<'PLIST'
     <key>CFBundleShortVersionString</key>
     <string>1.0</string>
     <key>CFBundleVersion</key>
-    <string>4</string>
+    <string>5</string>
 </dict>
 </plist>
 PLIST
@@ -142,7 +142,7 @@ cat > "$APPEX_DIR/Contents/Info.plist" <<'PLIST'
         <string>MacOSX</string>
     </array>
     <key>CFBundleVersion</key>
-    <string>4</string>
+    <string>5</string>
     <key>LSMinimumSystemVersion</key>
     <string>27.3</string>
     <key>NSSupportsLiveActivities</key>
@@ -182,8 +182,8 @@ chmod +x "$APP_DIR/Contents/MacOS/NotchRelay" "$APPEX_DIR/Contents/MacOS/NotchRe
 # the WidgetKit extension cleanly (NotchRelayApp still runs as `.accessory` in code with no Dock icon).
 HOST_PLIST="$APP_DIR/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Delete :LSUIElement" "$HOST_PLIST" 2>/dev/null || true
-/usr/libexec/PlistBuddy -c "Set :CFBundleVersion 303" "$HOST_PLIST" 2>/dev/null || \
-  /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string 303" "$HOST_PLIST"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion 304" "$HOST_PLIST" 2>/dev/null || \
+  /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string 304" "$HOST_PLIST"
 /usr/libexec/PlistBuddy -c "Delete :NSSupportsLiveActivities" "$HOST_PLIST" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :NSSupportsLiveActivities bool true" "$HOST_PLIST"
 /usr/libexec/PlistBuddy -c "Delete :NSSupportsLiveActivitiesFrequentUpdates" "$HOST_PLIST" 2>/dev/null || true

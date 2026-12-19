@@ -131,102 +131,111 @@ struct NotchRelayLiveActivityWidget: Widget {
         return "\(modeLabel) · \(ws)"
     }
 
-    /// Seamless frosted Liquid Glass stage inside the pure-black Dynamic Island:
-    /// Soft diffused Sky Blue & Warm Rose ambient nebula behind a creamy translucent frosted
-    /// glass surface with subtle top specular rim lighting and Plan C `5H` gauges + `7d` bars.
+    /// Borderless FluxEdit-inspired fluted frosted glass (长虹磨砂玻璃) light stage:
+    /// Zero inner boxes or borders — pure `#000000` top & side edges dissolve seamlessly into
+    /// luminous cobalt -> sky-blue light curtains, a warm peach/coral floor aura, and soft
+    /// diffused vertical fluted glass ribs.
     private func seamlessFlutedStage(state: NotchRelayIslandAttributes.ContentState) -> some View {
         let visibleGauges = Array(state.gauges.prefix(3))
 
         return ZStack {
-            // Layer 1: Soft ambient light bloom melting out of the black island floor
+            // Borderless ambient light + soft fluted frosted glass refraction (ZERO inner box/border)
             ZStack {
+                // 1. Deep cobalt -> sky-blue luminous field rising smoothly from below
                 RadialGradient(
-                    colors: [
-                        skyBlue.opacity(0.62),
-                        deepCobalt.opacity(0.42),
-                        deepCobalt.opacity(0.12),
-                        Color.clear
+                    stops: [
+                        .init(color: skyGlow.opacity(0.62), location: 0.0),
+                        .init(color: skyBlue.opacity(0.56), location: 0.28),
+                        .init(color: deepCobalt.opacity(0.46), location: 0.62),
+                        .init(color: deepCobalt.opacity(0.12), location: 0.86),
+                        .init(color: Color.clear, location: 1.0)
                     ],
-                    center: UnitPoint(x: 0.28, y: 0.92),
-                    startRadius: 8,
-                    endRadius: 210
+                    center: UnitPoint(x: 0.5, y: 0.88),
+                    startRadius: 4,
+                    endRadius: 215
                 )
 
+                // 2. Warm apricot-peach + soft rose center floor spotlight (Image #2 bottom glow)
                 RadialGradient(
-                    colors: [
-                        warmPeach.opacity(0.42),
-                        hotPink.opacity(0.28),
-                        Color.clear
+                    stops: [
+                        .init(color: warmPeach.opacity(0.64), location: 0.0),
+                        .init(color: warmPeach.opacity(0.36), location: 0.34),
+                        .init(color: hotPink.opacity(0.20), location: 0.62),
+                        .init(color: Color.clear, location: 1.0)
                     ],
-                    center: UnitPoint(x: 0.78, y: 1.02),
-                    startRadius: 4,
-                    endRadius: 155
+                    center: UnitPoint(x: 0.5, y: 1.12),
+                    startRadius: 2,
+                    endRadius: 122
                 )
 
+                // 3. Soft vertical fluted frosted glass ribs (长虹磨砂玻璃) catching the blue & peach light
+                GeometryReader { geo in
+                    let ribCount = 46
+                    HStack(spacing: 0) {
+                        ForEach(0..<ribCount, id: \.self) { idx in
+                            let centerDist = abs(Double(idx) - Double(ribCount - 1) / 2.0) / (Double(ribCount) / 2.0)
+                            let falloff = pow(max(0, 1.0 - centerDist), 1.25)
+                            LinearGradient(
+                                stops: [
+                                    .init(color: Color.black.opacity(0.16 * falloff), location: 0.0),
+                                    .init(color: Color.clear, location: 0.22),
+                                    .init(color: skyGlow.opacity(0.20 * falloff), location: 0.52),
+                                    .init(color: iceWhite.opacity(0.14 * falloff), location: 0.68),
+                                    .init(color: Color.black.opacity(0.14 * falloff), location: 1.0)
+                                ],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        }
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .blur(radius: 0.65)
+                }
+                .allowsHitTesting(false)
+
+                // 4. Creamy frosted mist diffusion softening the center light
                 RadialGradient(
                     colors: [
-                        skyGlow.opacity(0.24),
+                        iceWhite.opacity(0.14),
+                        skyGlow.opacity(0.08),
                         Color.clear
                     ],
-                    center: UnitPoint(x: 0.5, y: 0.12),
+                    center: UnitPoint(x: 0.5, y: 0.72),
                     startRadius: 4,
-                    endRadius: 145
+                    endRadius: 150
                 )
             }
+            // Seamless organic vignette dissolving top & left/right edges into pure #000000
             .mask {
                 LinearGradient(
                     stops: [
                         .init(color: .clear, location: 0.0),
-                        .init(color: .white.opacity(0.60), location: 0.22),
-                        .init(color: .white, location: 0.65),
+                        .init(color: .white.opacity(0.28), location: 0.16),
+                        .init(color: .white.opacity(0.82), location: 0.48),
+                        .init(color: .white, location: 0.80),
                         .init(color: .white.opacity(0.95), location: 1.0)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
                 )
+                .mask {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0.0),
+                            .init(color: .white.opacity(0.55), location: 0.10),
+                            .init(color: .white, location: 0.24),
+                            .init(color: .white, location: 0.76),
+                            .init(color: .white.opacity(0.55), location: 0.90),
+                            .init(color: .clear, location: 1.0)
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                }
             }
             .allowsHitTesting(false)
 
-            // Layer 2: Creamy frosted glass sheet with subtle specular rim
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .opacity(0.36)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    iceWhite.opacity(0.14),
-                                    iceWhite.opacity(0.05),
-                                    skyBlue.opacity(0.09)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [
-                                    iceWhite.opacity(0.32),
-                                    skyGlow.opacity(0.16),
-                                    hotPink.opacity(0.14),
-                                    iceWhite.opacity(0.08)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 0.75
-                        )
-                )
-                .padding(.horizontal, 12)
-                .padding(.top, 6)
-                .padding(.bottom, 12)
-                .allowsHitTesting(false)
-
-            // Layer 3: Spacious 5H gauge pods + bottom 7d mini fuel bar
+            // Foreground: Spacious 5H open-bottom gauges + sleek 7d bottom bars floating directly over light
             if visibleGauges.isEmpty {
                 VStack(spacing: 4) {
                     Text("No active subscriptions")
@@ -244,9 +253,9 @@ struct NotchRelayLiveActivityWidget: Widget {
                             .frame(maxWidth: .infinity)
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 14)
-                .padding(.bottom, 20)
+                .padding(.horizontal, 18)
+                .padding(.top, 10)
+                .padding(.bottom, 18)
             }
         }
     }
