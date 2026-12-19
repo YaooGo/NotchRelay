@@ -2,72 +2,96 @@
 
 [![CI](https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml/badge.svg)](https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![macOS](https://img.shields.io/badge/macOS-14%2B%20%7C%2027.3%20Dynamic%20Island-0593C6.svg)](https://github.com/YaooGo/NotchRelay/releases/latest)
 
-> **Seamless context handoff across AI coding agents (Antigravity · Codex CLI · Claude Code) paired with a native macOS Notch "Dynamic Island" quota HUD.**
+> **Real-time quota monitor & zero-friction context handoff for Antigravity · Codex CLI · Claude Code — natively fused into macOS Dynamic Island and Liquid Glass.**
 
-[中文文档 (README_CN.md)](README_CN.md) · [Technical Design (DESIGN.md)](DESIGN.md)
+[中文文档 (README_CN.md)](README_CN.md) · [Technical Design (DESIGN.md)](DESIGN.md) · [Releases](https://github.com/YaooGo/NotchRelay/releases/latest)
+
+<p align="center">
+  <img src="docs/assets/hero-showcase.svg" alt="NotchRelay Native macOS Dynamic Island, Horizontal Liquid Glass Bar & Connections Onboarding" width="100%" />
+</p>
 
 ---
 
-## Why NotchRelay?
+## Highlights
 
-Developers routinely bounce between **Antigravity (AGY)**, **Codex CLI**, and **Claude Code** as tasks shift or rate-limit windows fill up—constantly losing context and guessing remaining quota.
+Developers routinely switch between **Antigravity (AGY)**, **Codex CLI**, and **Claude Code** as tasks evolve or rate-limit windows fill up. NotchRelay runs **100% locally** with **zero cloud telemetry** and **zero API key storage**:
 
-NotchRelay solves both problems locally, with **zero cloud telemetry** and **zero API key exfiltration**:
+### 1. Real-Time Provider Quota Engine (Go CLI)
+Instead of relying on rough token guesses, NotchRelay queries official local CLIs concurrently (with a 60s disk cache and stale-while-error fallback):
+- **Antigravity (AGY)** — live `5h` & `7d` remaining quota and reset countdowns via `agy usage --json` (`live_cli`).
+- **Codex CLI** — live `5h` & `7d` rate limits, plan tier, and workspace via `codex app-server --listen stdio://` JSON-RPC (`live_rpc`).
+- **Claude Code** — `claude auth status` + OAuth usage API when credentials are present, gracefully falling back to local `~/.claude/projects` session logs without intrusive Keychain prompts.
+- **Only shows active subscriptions** — unsubscribed or disconnected tools are hidden cleanly from HUD gauges and handoff routes.
 
-1. **Zero-Friction Context Handoff (Go CLI)**
-   - Automatically discovers recent local sessions from AGY (`~/.gemini/antigravity/brain` & Orca AGY sessions), Codex CLI (`~/.codex/sessions`), and Claude Code (`~/.claude/projects`).
-   - Distills any session into a compact **< 4 KB Markdown Handoff Bundle** (primary goal, recent instructions, touched files, `git status` / `git diff --stat`, recent decisions & tool calls).
-   - Delivers straight to your clipboard, `.notchrelay-handoff.md`, or launches the target CLI in the exact workspace.
-2. **macOS Notch "Dynamic Island" HUD (SwiftUI + AppKit)**
-   - **Frosted glass surface** with layered backdrop blur, specular top highlight and rim light on both the collapsed pill and the expanded card.
-   - **Collapsed pill** hugging the MacBook notch (or top-center pill on non-notch displays) showing **every available subscription at a glance** (AGY / Codex / Claude dot + live quota percent), with the active agent highlighted.
-   - **Expanded Dynamic Island** on hover/click with spring animation:
-     - Per-agent rolling-window usage bars, token breakdowns, 5h/7d rate-limit chips, and live Codex reset countdowns; the card height adapts to fit all subscriptions.
-     - 1-click handoff actions: `AGY → Codex`, `Codex → Claude`, `Claude → AGY`, and `Copy Active`.
-   - **Draggable & dockable**: drag the HUD anywhere from any non-control area (position is remembered), or **tuck it into the menu bar** — the status item then shows a compact quota summary (`AGY 26% · Codex 62% · Claude 26%`), left-click opens the HUD, right-click opens the menu.
+### 2. Native macOS 27.3 Dynamic Island & Liquid Glass HUD
+- **True Native Dynamic Island (`ActivityKit` + `WidgetKit`)** on macOS 27.3+ (coexists cleanly with system Now Playing like Apple Music / NetEase Cloud Music, with clean termination on quit).
+- **3 Adaptive Layouts** switchable in 1 click or via Menu Bar (`⌘1` / `⌘2` / `⌘3`):
+  - **Dynamic Island** — borderless obsidian-to-fluted-glass light stage melting seamlessly into the hardware pill.
+  - **Horizontal Glass Bar** — floating, draggable Apple Liquid Glass card with integrated Quick Handoff.
+  - **Vertical Glass Dock** — slim side rail with auto-positioning detail inspector & token sparkline.
+- **280° `5H` Open-Bottom Dial + `7d` Mini Fuel Bar** — unmistakable primary `5H` quota arc paired with a sleek weekly `7d` fuel strip underneath (automatically highlighting low remaining quota in Hot Pink `#D83995`).
+- **Remaining % / Used % Global Toggle** — defaults to **Remaining %**, synced live across Dynamic Island, Horizontal Bar, Vertical Dock, and Menu Bar.
+
+### 3. 24-Hour Real-Sun Circadian Fluted-Glass Sky
+No location permissions required — NotchRelay follows your local clock (`TimeZone.current`) to glide continuously through real solar lighting behind delicate vertical fluted frosted glass, synced across both the Liquid Glass HUD and Native Dynamic Island:
+
+<p align="center">
+  <img src="docs/assets/circadian-sky-strip.svg" alt="24-Hour Real-Sun Circadian Fluted Glass Sky: Morning, Noon, Afternoon, Sunset, Night" width="100%" />
+</p>
+
+> Right-click the menu bar icon → **Sky Atmosphere** to preview **Morning · Sunrise**, **Noon · Clear Sky**, **Afternoon · Golden**, **Sunset · Dusk**, or **Night · Moonlight** anytime, or keep **Auto (Local Time)**.
+
+### 4. First-Launch Connections & Zero-Friction Context Handoff
+- **Connections & Accounts Onboarding (`⌘,`)** — auto-opens on first launch, showing install/login state, live `5h`/`7d` quota pills, and 1-click **Sign In** (opens Terminal running `agy login`, `codex login`, or `claude auth login`).
+- **Compact Context Handoff (< 4 KB)** — distills any recent session (primary goal, recent instructions, touched files, `git status` / `git diff --stat`, key tool calls) and delivers to clipboard, `.notchrelay-handoff.md`, or opens Terminal / iTerm2 directly in the workspace.
 
 ---
 
 ## Quick Start
 
-### 1. Install macOS App (Recommended — `.dmg` Installer)
+### 1. Install macOS App (Recommended — `.dmg`)
 
-1. Download the latest **`NotchRelay-v*-macos-arm64.dmg`** from [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest).
-2. Double-click the `.dmg` and drag **NotchRelay.app** into **Applications**.
-3. On first launch, if macOS Gatekeeper warns (ad-hoc signed open-source build), run once:
+1. Download **`NotchRelay-v*-macos-arm64.dmg`** from [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest).
+2. Drag **NotchRelay.app** into **Applications**.
+3. If macOS Gatekeeper warns on first launch (ad-hoc signed open-source build), run once:
    ```bash
    xattr -cr /Applications/NotchRelay.app
    ```
-4. Launch **NotchRelay** from Spotlight or Applications — hover to expand the frosted-glass HUD, drag it anywhere on screen, or click the 📌 pin icon to keep it open.
+4. Launch **NotchRelay** — the **Connections & Accounts** onboarding window detects your local CLIs automatically and starts streaming live quotas.
 
 ### 2. Use the Go CLI (macOS & Linux)
-
-Download a prebuilt CLI archive from [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest), or build from source:
 
 ```bash
 # Build the zero-dependency Go CLI
 make build-core
 
+# Probe installed CLIs, login status & live 5h / 7d quotas
+./dist/notchrelay providers
+./dist/notchrelay providers --refresh --json
+
 # Preview immediately without any local logs
 ./dist/notchrelay ls --demo
 ./dist/notchrelay usage --demo
 
-# Inspect your real local sessions & rolling 5h usage
+# Inspect your real local sessions & live rolling quota
 ./dist/notchrelay ls --limit 10
 ./dist/notchrelay usage --window 5h
-./dist/notchrelay usage --window 5h --json
+./dist/notchrelay usage --window 5h --refresh --json
 
-# Distill & copy a context handoff bundle (default: copies to clipboard)
+# Distill & hand off a session (default: copies to clipboard)
 ./dist/notchrelay handoff --from agy --to codex
-./dist/notchrelay handoff --from codex --to claude --stdout
+./dist/notchrelay handoff --from codex --to claude --open-terminal
 ./dist/notchrelay handoff --from claude --to agy --write-file
 ```
 
-### 3. Build macOS `.dmg` from Source (macOS 14+)
+### 3. Build & Run Locally from Source (macOS 14+)
 
 ```bash
-make dmg    # Outputs dist/NotchRelay-v0.1.0-macos-arm64.dmg
+./scripts/dev.sh all   # Full verify: Go vet + test -race + CLI smoke + Release .app (with macOS 27.3 Live Activity if SDK installed)
+./scripts/dev.sh app   # Fast incremental build + launch NotchRelay.app
+make dmg               # Package dist/NotchRelay-v*-macos-arm64.dmg
 ```
 
 ---
@@ -76,35 +100,43 @@ make dmg    # Outputs dist/NotchRelay-v0.1.0-macos-arm64.dmg
 
 ```text
 NotchRelay/
-├── core/                         # Pure Go stdlib CLI & session engine
-│   ├── cmd/notchrelay/           # ls | usage | handoff | inspect | version
+├── core/                                    # Pure Go stdlib CLI & live quota engine
+│   ├── cmd/notchrelay/                      # providers | ls | usage | handoff | inspect | version
 │   └── internal/
-│       ├── model/                # Unified Session, UsageReport (v1), HandoffBundle
-│       ├── config/               # ~/.config/notchrelay/config.json + env overrides
-│       ├── adapter/              # Common Adapter interface + agy / codex / claude
-│       ├── distill/              # Fast rule-based context distiller + git enricher
-│       ├── handoff/              # Clipboard, .notchrelay-handoff.md & target CLI launcher
-│       └── usage/                # Rolling-window aggregator + --demo generator
-├── macos/                        # Native SwiftUI + AppKit Dynamic Island app (macOS 14+)
+│       ├── model/                           # Unified Session, UsageReport (v1), ProviderStatus, HandoffBundle
+│       ├── quota/                           # Concurrent live CLI/RPC/OAuth probes + 60s disk cache
+│       ├── adapter/                         # Local session adapters (agy / codex / claude)
+│       ├── distill/                         # Fast rule-based context distiller + git enricher
+│       ├── handoff/                         # Clipboard, .notchrelay-handoff.md & Terminal/iTerm2 launcher
+│       ├── usage/                           # Rolling-window aggregator + live quota overlay + --demo
+│       └── config/                          # ~/.config/notchrelay/config.json + env overrides
+├── macos/                                   # Native SwiftUI + AppKit app (macOS 14+)
 │   ├── Package.swift
-│   └── Sources/NotchRelayApp/    # NotchPanel, NotchView, QuotaRowView, CoreBridge
-└── scripts/build-app.sh          # Bundles NotchRelay.app with embedded `notchrelay` binary
+│   ├── Sources/NotchRelayApp/               # NotchView, GaugeViews, CircadianSky, ConnectionsWindow, VisualEffectView, CoreBridge
+│   └── LiveActivity/                        # macOS 27.3+ ActivityKit + WidgetKit Dynamic Island extension
+│       ├── NotchRelayIslandKit/             # Shared ActivityAttributes framework
+│       └── NotchRelayLiveExtension/         # Borderless fluted-glass Live Activity widget (.appex)
+└── scripts/
+    ├── build-app.sh                         # Bundles NotchRelay.app + embedded Go CLI
+    ├── build-live-activity.sh               # Compiles & embeds macOS 27.3 Dynamic Island .appex (graceful no-op on macOS 14-26)
+    └── dev.sh                               # Incremental dev workflow & pre-PR verification
 ```
+
+---
 
 ## Configuration & Privacy
 
-NotchRelay reads only local JSONL transcripts on disk. Override paths or budgets via `~/.config/notchrelay/config.json` or environment variables:
+NotchRelay runs strictly locally and never sends telemetry. Optional environment overrides:
 
-- `NOTCHRELAY_AGY_DIR` — override Antigravity log directories (colon-separated)
-- `NOTCHRELAY_CODEX_DIR` — override `~/.codex/sessions`
-- `NOTCHRELAY_CLAUDE_DIR` — override `~/.claude/projects`
-
-## Development
-
-```bash
-make test-core     # go vet + go test -race
-make build-macos   # swift build -c release
-```
+| Variable | Description |
+| --- | --- |
+| `NOTCHRELAY_AGY_DIR` | Override Antigravity log directories (colon-separated) |
+| `NOTCHRELAY_CODEX_DIR` | Override `~/.codex/sessions` |
+| `NOTCHRELAY_CLAUDE_DIR` | Override `~/.claude/projects` |
+| `NOTCHRELAY_CACHE_DIR` | Override quota cache directory (default `~/.cache/notchrelay`) |
+| `NOTCHRELAY_DISABLE_LIVE=1` | Disable live CLI/RPC probes and read local logs only |
+| `NOTCHRELAY_CLAUDE_OAUTH_TOKEN` | Optional OAuth token for live Claude Code quota endpoint |
+| `NOTCHRELAY_CLAUDE_KEYCHAIN=1` | Opt-in to reading macOS Keychain `"Claude Code-credentials"` |
 
 ## License
 
