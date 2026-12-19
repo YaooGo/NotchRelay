@@ -115,7 +115,12 @@ struct IconProgressRing: View {
     }
 
     var body: some View {
-        let colors = ThemePalette.ringColors(for: agent, isWarning: isWarning, isSecondaryWindow: isSecondaryWindow)
+        let colors = ThemePalette.ringColors(
+            for: agent,
+            isWarning: isWarning,
+            isSecondaryWindow: isSecondaryWindow,
+            scheme: colorScheme
+        )
         let isOpenGauge = windowBadge != nil
         let arcSpan: Double = isOpenGauge ? 0.78 : 1.0
         let startRotation: Double = isOpenGauge ? 129.6 : -90.0
@@ -242,7 +247,7 @@ struct HorizontalGaugeTile: View {
                                     .fill(
                                         LinearGradient(
                                             colors: entry.secondaryIsWarning
-                                                ? [ThemePalette.hotPink, ThemePalette.pinkHighlight]
+                                                ? [ThemePalette.hotPink, Color(red: 1.0, green: 0.69, blue: 0.57)]
                                                 : [ThemePalette.skyBlue, ThemePalette.skyHighlight],
                                             startPoint: .leading,
                                             endPoint: .trailing

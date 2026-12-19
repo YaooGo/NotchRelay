@@ -44,20 +44,73 @@ struct NotchView: View {
 
     var body: some View {
         Group {
-            switch controller.layoutMode {
-            case .dynamicIsland:
-                dynamicIslandModeView
-            case .horizontal:
-                horizontalDockModeView
-            case .vertical:
-                verticalDockModeView
+            if controller.dropletTransition != .none {
+                nativeDropletTransitionView
+            } else {
+                switch controller.layoutMode {
+                case .dynamicIsland:
+                    dynamicIslandModeView
+                case .horizontal:
+                    horizontalDockModeView
+                case .vertical:
+                    verticalDockModeView
+                }
             }
         }
         .onPreferenceChange(HUDContentSizeKey.self) { size in
             guard size.width > 40, size.height > 40 else { return }
+            guard controller.dropletTransition == .none else { return }
             Task { @MainActor in
                 controller.updateMeasuredSize(size)
             }
+        }
+    }
+
+    // MARK: - Native Dynamic Island <-> Horizontal Glass Bar 120Hz Liquid Droplet Transition
+
+    private var nativeDropletTransitionView: some View {
+        TimelineView(.animation(paused: !controller.isAnimatingDroplet)) { timeline in
+            let p = controller.currentDropletProgress(at: timeline.date)
+            let cutout = controller.cutout
+            let targetTopY = controller.dropletCardEndTopY
+
+            let cardT = min(max((p - 0.36) / 0.58, 0), 1)
+            let cardEase = 1.0 - pow(1.0 - cardT, 2.5)
+            let settleOvershoot = sin(cardT * .pi) * 0.016
+            let cardScaleX = 0.56 + 0.44 * cardEase + settleOvershoot
+            let cardScaleY = 0.38 + 0.62 * cardEase + settleOvershoot
+            let cardOffsetY = -(1.0 - cardEase) * 38.0
+            let cardOpacity = Double(min(max((p - 0.40) / 0.38, 0), 1))
+            let cardBlur = (1.0 - cardEase) * 6.0
+
+            ZStack(alignment: .top) {
+                // Layer 1: Horizontal Liquid Glass Card blooming seamlessly out of (or retracting into) the droplet
+                if p > 0.32 {
+                    horizontalGlassCard
+                        .padding(.top, targetTopY)
+                        .scaleEffect(x: cardScaleX, y: cardScaleY, anchor: .top)
+                        .offset(y: cardOffsetY)
+                        .opacity(cardOpacity)
+                        .blur(radius: cardBlur)
+                        .allowsHitTesting(false)
+                        .shadow(
+                            color: colorScheme == .dark
+                                ? Color.black.opacity(0.36 * cardOpacity)
+                                : ThemePalette.skyBlue.opacity(0.18 * cardOpacity),
+                            radius: 22,
+                            y: 11
+                        )
+                }
+
+                // Layer 2: 120Hz GPU Metaball Liquid Droplet pulling out from underneath the hardware Dynamic Island
+                LiquidDropletMorphLayer(
+                    progress: p,
+                    cutout: cutout,
+                    targetCardSize: controller.measuredCardSize,
+                    endTopYOverride: targetTopY
+                )
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }
 

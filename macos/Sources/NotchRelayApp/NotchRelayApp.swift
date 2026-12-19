@@ -80,8 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setupMenuBar() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
-            button.image = NSImage(systemSymbolName: "arrow.left.arrow.right.circle.fill", accessibilityDescription: "NotchRelay")
-            button.image?.isTemplate = true
+            button.image = Self.makeMenuBarIcon()
             button.imagePosition = .imageLeading
             button.target = self
             button.action = #selector(statusItemClicked(_:))
@@ -240,6 +239,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             .store(in: &cancellables)
 
+        notchController.$dropletTransition
+            .receive(on: RunLoop.main)
+            .sink { [weak self] transition in
+                if transition == .none {
+                    self?.syncNativeDynamicIsland()
+                }
+            }
+            .store(in: &cancellables)
+
         notchController.$isTuckedInMenuBar
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
@@ -253,6 +261,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func syncNativeDynamicIsland() {
         guard NativeDynamicIslandBridge.shared.isSupported else { return }
         if notchController.layoutMode == .dynamicIsland && !notchController.isTuckedInMenuBar {
+            guard notchController.dropletTransition != .pullingToIsland else { return }
             NativeDynamicIslandBridge.shared.sync(
                 report: bridge.report,
                 windowDuration: bridge.windowDuration,
@@ -265,14 +274,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// Custom template menu bar icon matching NotchRelay's Liquid Glass orb + 3-bar pulse brand mark.
+    private static func makeMenuBarIcon() -> NSImage {
+        let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+            NSColor.black.setStroke()
+            NSColor.black.setFill()
+
+            // Crisp outer orb ring
+            let ringRect = rect.insetBy(dx: 1.3, dy: 1.3)
+            let ring = NSBezierPath(ovalIn: ringRect)
+            ring.lineWidth = 1.4
+            ring.stroke()
+
+            // Iconic 3-bar vertical pulse emblem (short, tall, medium) matching AppIcon & Dynamic Island
+            let midY = rect.midY
+            let barW: CGFloat = 1.85
+            let bars: [(x: CGFloat, h: CGFloat)] = [
+                (5.45, 4.4),
+                (8.08, 8.6),
+                (10.70, 6.2),
+            ]
+            for b in bars {
+                let barRect = NSRect(x: b.x, y: midY - b.h / 2.0, width: barW, height: b.h)
+                NSBezierPath(roundedRect: barRect, xRadius: barW / 2.0, yRadius: barW / 2.0).fill()
+            }
+            return true
+        }
+        img.isTemplate = true
+        img.accessibilityDescription = "NotchRelay"
+        return img
+    }
+
     /// When tucked, the status item shows a compact quota summary for every available
     /// subscription (e.g. "AGY 32% · Codex 66%"); otherwise it stays icon-only.
     private func updateStatusItem(_ report: UsageReport?) {
         guard let button = statusItem?.button else { return }
-        if let symbol = NSImage(systemSymbolName: "arrow.left.arrow.right.circle.fill", accessibilityDescription: "NotchRelay") {
-            symbol.isTemplate = true
-            button.image = symbol
-        }
+        button.image = Self.makeMenuBarIcon()
         button.imagePosition = .imageLeading
 
         guard notchController.isTuckedInMenuBar else {
