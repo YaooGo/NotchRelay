@@ -442,7 +442,7 @@ final class NotchWindowController: ObservableObject {
 
         let cardW = max(measuredSize.width, 430)
         let totalW = min(cardW + shadowPadding * 2, screen.visibleFrame.width - 24)
-        let cardH = max(measuredSize.height, 178)
+        let cardH = max(measuredSize.height, 120)
         let totalH = min(cutout.expandedCardTopY + cardH + shadowPadding + 10, screen.frame.height - 60)
         return NSRect(
             x: round(centerX - totalW / 2.0),
@@ -458,7 +458,7 @@ final class NotchWindowController: ObservableObject {
         let margin: CGFloat = 10
 
         let w = min(max(measuredSize.width, 360) + shadowPadding * 2, visible.width - margin * 2)
-        let h = min(max(measuredSize.height, 140) + shadowPadding * 2, visible.height - margin * 2)
+        let h = min(max(measuredSize.height, 110) + shadowPadding * 2, visible.height - margin * 2)
 
         let anchorX = horizAnchorTopCenter?.x ?? visible.midX
         let anchorTopY = horizAnchorTopCenter?.y ?? (visible.maxY - margin)
@@ -484,7 +484,7 @@ final class NotchWindowController: ObservableObject {
             ? (verticalDockWidth + verticalGap + verticalInspectorWidth)
             : verticalDockWidth
         let w = min(contentW + shadowPadding * 2, visible.width - margin * 2)
-        let contentH = hasInspector ? max(measuredSize.height, 308) : max(measuredSize.height, 176)
+        let contentH = hasInspector ? max(measuredSize.height, 308) : max(measuredSize.height, 96)
         let h = min(contentH + shadowPadding * 2, visible.height - margin * 2)
 
         let anchor = vertAnchorEdgeTop ?? CGPoint(

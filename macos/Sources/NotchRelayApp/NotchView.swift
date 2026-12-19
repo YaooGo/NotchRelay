@@ -19,7 +19,11 @@ struct NotchView: View {
     private let windowOptions = ["5h", "24h"]
 
     private var activeAgent: AgentKind {
-        bridge.report?.activeSession?.agent ?? availableAgents.first?.agent ?? .agy
+        if let sessionAgent = bridge.report?.activeSession?.agent,
+           availableAgents.contains(where: { $0.agent == sessionAgent }) {
+            return sessionAgent
+        }
+        return availableAgents.first?.agent ?? .agy
     }
 
     private var availableAgents: [UsageSummary] {

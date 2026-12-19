@@ -6,8 +6,30 @@ struct HandoffActionsView: View {
     @ObservedObject var bridge: CoreBridge
     var compact: Bool = false
 
+    private struct HandoffRoute: Identifiable {
+        let source: AgentKind
+        let target: AgentKind
+        let accent: Color
+
+        var id: String { "\(source.rawValue)-\(target.rawValue)" }
+        var title: String { "\(source.shortLabel) → \(target.shortLabel)" }
+    }
+
     private var availableKinds: Set<AgentKind> {
         Set((bridge.report?.agents ?? []).filter(\.available).map(\.agent))
+    }
+
+    private var availableRoutes: [HandoffRoute] {
+        let candidates: [HandoffRoute] = [
+            HandoffRoute(source: .agy, target: .codex, accent: ThemePalette.skyBlue),
+            HandoffRoute(source: .codex, target: .claude, accent: ThemePalette.hotPink),
+            HandoffRoute(source: .agy, target: .claude, accent: ThemePalette.hotPink),
+        ]
+        return Array(
+            candidates
+                .filter { availableKinds.contains($0.source) && availableKinds.contains($0.target) }
+                .prefix(2)
+        )
     }
 
     var body: some View {
@@ -23,55 +45,24 @@ struct HandoffActionsView: View {
                 modeToggle
             }
 
-            if compact {
-                HStack(spacing: 6) {
+            HStack(spacing: 6) {
+                ForEach(availableRoutes) { route in
                     actionButton(
-                        title: "AGY → Codex",
-                        accent: ThemePalette.skyBlue,
+                        title: route.title,
+                        accent: route.accent,
                         supportsTerminal: true
                     ) {
-                        trigger(.agy, to: .codex)
-                    }
-                    actionButton(
-                        title: "Codex → Claude",
-                        accent: ThemePalette.hotPink,
-                        supportsTerminal: true
-                    ) {
-                        trigger(.codex, to: .claude)
-                    }
-                    actionButton(
-                        title: "Copy",
-                        systemIcon: "doc.on.doc",
-                        accent: ThemePalette.primaryText(colorScheme),
-                        supportsTerminal: false
-                    ) {
-                        Task { await bridge.triggerHandoff(from: nil, to: nil, openTerminalOverride: false) }
+                        trigger(route.source, to: route.target)
                     }
                 }
-            } else {
-                HStack(spacing: 6) {
-                    actionButton(
-                        title: "AGY → Codex",
-                        accent: ThemePalette.skyBlue,
-                        supportsTerminal: true
-                    ) {
-                        trigger(.agy, to: .codex)
-                    }
-                    actionButton(
-                        title: "Codex → Claude",
-                        accent: ThemePalette.hotPink,
-                        supportsTerminal: true
-                    ) {
-                        trigger(.codex, to: .claude)
-                    }
-                    actionButton(
-                        title: "Copy Active",
-                        systemIcon: "doc.on.doc",
-                        accent: ThemePalette.primaryText(colorScheme),
-                        supportsTerminal: false
-                    ) {
-                        Task { await bridge.triggerHandoff(from: nil, to: nil, openTerminalOverride: false) }
-                    }
+
+                actionButton(
+                    title: compact ? "Copy" : "Copy Active",
+                    systemIcon: "doc.on.doc",
+                    accent: ThemePalette.primaryText(colorScheme),
+                    supportsTerminal: false
+                ) {
+                    Task { await bridge.triggerHandoff(from: nil, to: nil, openTerminalOverride: false) }
                 }
             }
         }
