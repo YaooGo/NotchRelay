@@ -1,0 +1,371 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="NotchRelay macOS Dynamic Island and Liquid Glass HUD showcase">
+  <defs>
+    <!-- Ambient macOS Desktop Wallpaper Backdrop -->
+    <linearGradient id="wallBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1324"/>
+      <stop offset="50%" stop-color="#13223D"/>
+      <stop offset="100%" stop-color="#0D1526"/>
+    </linearGradient>
+    <radialGradient id="wallGlow1" cx="22%" cy="22%" r="52%">
+      <stop offset="0%" stop-color="#0593C6" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#0593C6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="wallGlow2" cx="78%" cy="76%" r="50%">
+      <stop offset="0%" stop-color="#FF7422" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#D83995" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#D83995" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Dynamic Island Borderless Fluted Glass Light Stage -->
+    <clipPath id="islandClip">
+      <rect x="370" y="34" width="460" height="238" rx="44"/>
+    </clipPath>
+    <radialGradient id="islandBlue" cx="50%" cy="90%" r="58%">
+      <stop offset="0%" stop-color="#60D6FF" stop-opacity="0.62"/>
+      <stop offset="40%" stop-color="#0593C6" stop-opacity="0.52"/>
+      <stop offset="76%" stop-color="#1A4EBF" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="islandSun" cx="62%" cy="108%" r="44%">
+      <stop offset="0%" stop-color="#FF8C3A" stop-opacity="0.72"/>
+      <stop offset="42%" stop-color="#FF7422" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#FF7422" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="flutedDark" width="10" height="260" patternUnits="userSpaceOnUse">
+      <rect x="0" y="0" width="2" height="260" fill="#000000" fill-opacity="0.22"/>
+      <rect x="4" y="0" width="2.5" height="260" fill="#8EE3FF" fill-opacity="0.14"/>
+      <rect x="6.5" y="0" width="1.5" height="260" fill="#FCFFFF" fill-opacity="0.09"/>
+      <rect x="8.5" y="0" width="1.5" height="260" fill="#000000" fill-opacity="0.16"/>
+    </pattern>
+    <linearGradient id="islandMaskGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="28%" stop-color="#FFFFFF" stop-opacity="0.32"/>
+      <stop offset="68%" stop-color="#FFFFFF" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="1"/>
+    </linearGradient>
+    <mask id="islandFluteMask">
+      <rect x="370" y="34" width="460" height="238" fill="url(#islandMaskGrad)"/>
+    </mask>
+
+    <!-- Horizontal Glass Bar Sunset Circadian Sky -->
+    <clipPath id="horizClip">
+      <rect x="76" y="328" width="546" height="278" rx="38"/>
+    </clipPath>
+    <linearGradient id="horizBase" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EEF4FA" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#E8EFF6" stop-opacity="0.88"/>
+    </linearGradient>
+    <linearGradient id="horizSkyTop" x1="0%" y1="0%" x2="0%" y2="75%">
+      <stop offset="0%" stop-color="#2664CC" stop-opacity="0.24"/>
+      <stop offset="55%" stop-color="#5AA8E8" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#5AA8E8" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="horizSunset" cx="72%" cy="108%" r="58%">
+      <stop offset="0%" stop-color="#FF7A29" stop-opacity="0.54"/>
+      <stop offset="48%" stop-color="#FFA94D" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#FFA94D" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="flutedLight" width="11" height="280" patternUnits="userSpaceOnUse">
+      <rect x="0" y="0" width="2" height="280" fill="#1E4FBF" fill-opacity="0.04"/>
+      <rect x="4" y="0" width="3" height="280" fill="#FFFFFF" fill-opacity="0.26"/>
+      <rect x="7" y="0" width="2" height="280" fill="#FF9E3D" fill-opacity="0.08"/>
+    </pattern>
+    <linearGradient id="glassRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92"/>
+      <stop offset="45%" stop-color="#7DD3FC" stop-opacity="0.40"/>
+      <stop offset="78%" stop-color="#FF9E3D" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.48"/>
+    </linearGradient>
+
+    <!-- Connections Window Night Glass -->
+    <clipPath id="connClip">
+      <rect x="658" y="328" width="466" height="278" rx="34"/>
+    </clipPath>
+    <linearGradient id="connBase" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#141C2E" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#101828" stop-opacity="0.94"/>
+    </linearGradient>
+    <radialGradient id="connAura1" cx="25%" cy="18%" r="60%">
+      <stop offset="0%" stop-color="#0593C6" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#0593C6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="connAura2" cx="80%" cy="100%" r="55%">
+      <stop offset="0%" stop-color="#D83995" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#D83995" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="connRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FCFFFF" stop-opacity="0.42"/>
+      <stop offset="50%" stop-color="#60D6FF" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#D83995" stop-opacity="0.24"/>
+    </linearGradient>
+
+    <!-- Shared Brand Gradients -->
+    <linearGradient id="brandDot" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0593C6"/>
+      <stop offset="100%" stop-color="#D83995"/>
+    </linearGradient>
+    <linearGradient id="skyBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0593C6"/>
+      <stop offset="100%" stop-color="#6AD8FF"/>
+    </linearGradient>
+    <linearGradient id="pinkBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#D83995"/>
+      <stop offset="100%" stop-color="#FFB092"/>
+    </linearGradient>
+
+    <filter id="cardShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#000000" flood-opacity="0.44"/>
+    </filter>
+    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1200" height="660" rx="24" fill="url(#wallBg)"/>
+  <rect width="1200" height="660" rx="24" fill="url(#wallGlow1)"/>
+  <rect width="1200" height="660" rx="24" fill="url(#wallGlow2)"/>
+
+  <!-- Subtle Section Labels -->
+  <text x="600" y="22" text-anchor="middle" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="11.5" font-weight="600" letter-spacing="1.2">NATIVE MACOS 27.3 DYNAMIC ISLAND · BORDERLESS FLUTED GLASS</text>
+
+  <!-- ==================== 1. NATIVE DYNAMIC ISLAND ==================== -->
+  <g filter="url(#cardShadow)">
+    <rect x="370" y="34" width="460" height="238" rx="44" fill="#000000"/>
+    <g clip-path="url(#islandClip)">
+      <rect x="370" y="34" width="460" height="238" fill="url(#islandBlue)"/>
+      <rect x="370" y="34" width="460" height="238" fill="url(#islandSun)"/>
+      <rect x="370" y="34" width="460" height="238" fill="url(#flutedDark)" mask="url(#islandFluteMask)"/>
+    </g>
+    <rect x="370.5" y="34.5" width="459" height="237" rx="43.5" fill="none" stroke="#FCFFFF" stroke-opacity="0.16" stroke-width="1"/>
+  </g>
+
+  <!-- Dynamic Island Header -->
+  <g transform="translate(398, 56)">
+    <rect x="0" y="4" width="2.5" height="7" rx="1.2" fill="#60D6FF"/>
+    <rect x="4.5" y="1" width="2.5" height="13" rx="1.2" fill="#FCFFFF"/>
+    <rect x="9" y="3.5" width="2.5" height="8" rx="1.2" fill="#60D6FF"/>
+    <text x="20" y="12" fill="#FCFFFF" fill-opacity="0.94" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="13" font-weight="500">NotchRelay</text>
+  </g>
+  <g transform="translate(684, 52)">
+    <rect width="118" height="24" rx="12" fill="#FCFFFF" fill-opacity="0.07" stroke="#FCFFFF" stroke-opacity="0.15" stroke-width="0.8"/>
+    <circle cx="13" cy="12" r="3" fill="#60D6FF"/>
+    <text x="23" y="15.5" fill="#FCFFFF" fill-opacity="0.78" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="10.5">left · opaleye</text>
+  </g>
+
+  <!-- Island Pod 1: AGY (82% 5H, 37% 7d) -->
+  <g transform="translate(460, 134)">
+    <circle r="30" fill="#FCFFFF" fill-opacity="0.06"/>
+    <!-- 280° open-bottom track (circumference 2*pi*26 = 163.4; 78% = 127.4) -->
+    <circle r="26" fill="none" stroke="#FCFFFF" stroke-opacity="0.16" stroke-width="5" stroke-linecap="round" stroke-dasharray="127.4 163.4" transform="rotate(129.6)"/>
+    <circle r="26" fill="none" stroke="#60D6FF" stroke-width="5" stroke-linecap="round" stroke-dasharray="104.5 163.4" transform="rotate(129.6)" filter="url(#softGlow)"/>
+    <!-- Sparkle Icon -->
+    <path d="M0 -9 C1 -3 3 -1 9 0 C3 1 1 3 0 9 C-1 3 -3 1 -9 0 C-3 -1 -1 -3 0 -9 Z" fill="none" stroke="#FCFFFF" stroke-width="1.8" transform="translate(0,-2)"/>
+    <!-- 5H badge -->
+    <rect x="-13" y="19" width="26" height="13" rx="6.5" fill="#000000" fill-opacity="0.68" stroke="#FCFFFF" stroke-opacity="0.22" stroke-width="0.7"/>
+    <text x="0" y="28.5" text-anchor="middle" fill="#60D6FF" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="8.5" font-weight="700">5H</text>
+    <text x="0" y="57" text-anchor="middle" fill="#FCFFFF" font-family="Georgia, ui-serif, serif" font-size="22">82%</text>
+    <text x="0" y="75" text-anchor="middle" fill="#FCFFFF" fill-opacity="0.88" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="10.5">AGY · <tspan fill-opacity="0.58">4h 40m</tspan></text>
+    <rect x="-38" y="84" width="76" height="4.2" rx="2.1" fill="#FCFFFF" fill-opacity="0.16"/>
+    <rect x="-38" y="84" width="28" height="4.2" rx="2.1" fill="url(#skyBar)"/>
+    <text x="-38" y="100" fill="#FCFFFF" fill-opacity="0.52" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="9">7d</text>
+    <text x="38" y="100" text-anchor="end" fill="#FCFFFF" fill-opacity="0.80" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="9">37%</text>
+  </g>
+
+  <!-- Island Pod 2: Codex (100% 5H, 13% 7d warning) -->
+  <g transform="translate(600, 134)">
+    <circle r="30" fill="#FCFFFF" fill-opacity="0.06"/>
+    <circle r="26" fill="none" stroke="#FCFFFF" stroke-opacity="0.16" stroke-width="5" stroke-linecap="round" stroke-dasharray="127.4 163.4" transform="rotate(129.6)"/>
+    <circle r="26" fill="none" stroke="#FCFFFF" stroke-width="5" stroke-linecap="round" stroke-dasharray="127.4 163.4" transform="rotate(129.6)" filter="url(#softGlow)"/>
+    <g transform="translate(0,-2)" stroke="#FCFFFF" stroke-width="1.8" stroke-linecap="round" fill="none">
+      <circle r="4"/>
+      <line x1="0" y1="-8.5" x2="0" y2="-6"/><line x1="0" y1="6" x2="0" y2="8.5"/>
+      <line x1="-7.4" y1="-4.2" x2="-5.2" y2="-3"/><line x1="5.2" y1="3" x2="7.4" y2="4.2"/>
+      <line x1="7.4" y1="-4.2" x2="5.2" y2="-3"/><line x1="-5.2" y1="3" x2="-7.4" y2="4.2"/>
+    </g>
+    <rect x="-13" y="19" width="26" height="13" rx="6.5" fill="#000000" fill-opacity="0.68" stroke="#FCFFFF" stroke-opacity="0.22" stroke-width="0.7"/>
+    <text x="0" y="28.5" text-anchor="middle" fill="#60D6FF" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="8.5" font-weight="700">5H</text>
+    <text x="0" y="57" text-anchor="middle" fill="#FCFFFF" font-family="Georgia, ui-serif, serif" font-size="22">100%</text>
+    <text x="0" y="75" text-anchor="middle" fill="#FCFFFF" fill-opacity="0.88" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="10.5">Codex · <tspan fill-opacity="0.58">3h 43m</tspan></text>
+    <rect x="-38" y="84" width="76" height="4.2" rx="2.1" fill="#FCFFFF" fill-opacity="0.16"/>
+    <rect x="-38" y="84" width="12" height="4.2" rx="2.1" fill="url(#pinkBar)"/>
+    <text x="-38" y="100" fill="#FCFFFF" fill-opacity="0.52" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="9">7d</text>
+    <text x="38" y="100" text-anchor="end" fill="#FFB092" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="9" font-weight="700">13%</text>
+  </g>
+
+  <!-- Island Pod 3: Claude (100% 5H, local) -->
+  <g transform="translate(740, 134)">
+    <circle r="30" fill="#FCFFFF" fill-opacity="0.06"/>
+    <circle r="26" fill="none" stroke="#FCFFFF" stroke-opacity="0.16" stroke-width="5" stroke-linecap="round" stroke-dasharray="127.4 163.4" transform="rotate(129.6)"/>
+    <circle r="26" fill="none" stroke="#D83995" stroke-width="5" stroke-linecap="round" stroke-dasharray="127.4 163.4" transform="rotate(129.6)" filter="url(#softGlow)"/>
+    <g transform="translate(0,-2)" stroke="#FCFFFF" stroke-width="1.9" stroke-linecap="round">
+      <line x1="0" y1="-8" x2="0" y2="8"/><line x1="-8" y1="0" x2="8" y2="0"/>
+      <line x1="-5.6" y1="-5.6" x2="5.6" y2="5.6"/><line x1="5.6" y1="-5.6" x2="-5.6" y2="5.6"/>
+    </g>
+    <rect x="-13" y="19" width="26" height="13" rx="6.5" fill="#000000" fill-opacity="0.68" stroke="#FCFFFF" stroke-opacity="0.22" stroke-width="0.7"/>
+    <text x="0" y="28.5" text-anchor="middle" fill="#60D6FF" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="8.5" font-weight="700">5H</text>
+    <text x="0" y="57" text-anchor="middle" fill="#FCFFFF" font-family="Georgia, ui-serif, serif" font-size="22">100%</text>
+    <text x="0" y="75" text-anchor="middle" fill="#FCFFFF" fill-opacity="0.88" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="10.5">Claude · <tspan fill-opacity="0.58">local</tspan></text>
+    <rect x="-38" y="84" width="76" height="4.2" rx="2.1" fill="#FCFFFF" fill-opacity="0.12"/>
+    <text x="-38" y="100" fill="#FCFFFF" fill-opacity="0.40" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="9">7d</text>
+    <text x="38" y="100" text-anchor="end" fill="#FCFFFF" fill-opacity="0.40" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="9">—</text>
+  </g>
+
+  <!-- ==================== 2. HORIZONTAL LIQUID GLASS BAR (SUNSET SKY) ==================== -->
+  <text x="349" y="314" text-anchor="middle" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="11.5" font-weight="600" letter-spacing="1">HORIZONTAL LIQUID GLASS BAR · 18:15 SUNSET SKY</text>
+
+  <g filter="url(#cardShadow)">
+    <g clip-path="url(#horizClip)">
+      <rect x="76" y="328" width="546" height="278" fill="url(#horizBase)"/>
+      <rect x="76" y="328" width="546" height="278" fill="url(#horizSkyTop)"/>
+      <rect x="76" y="328" width="546" height="278" fill="url(#horizSunset)"/>
+      <rect x="76" y="328" width="546" height="278" fill="url(#flutedLight)"/>
+    </g>
+    <rect x="76.5" y="328.5" width="545" height="277" rx="37.5" fill="none" stroke="url(#glassRim)" stroke-width="1.2"/>
+  </g>
+
+  <!-- Horizontal Header -->
+  <g transform="translate(102, 354)">
+    <circle cx="5" cy="6" r="5" fill="url(#brandDot)"/>
+    <text x="18" y="10.5" fill="#0D2030" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Rounded', sans-serif" font-size="14.5" font-weight="700">NotchRelay</text>
+    <text x="110" y="10" fill="#0D2030" fill-opacity="0.58" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5">NotchRelay/opaleye</text>
+
+    <!-- 5h | 24h switcher -->
+    <rect x="274" y="-4" width="70" height="22" rx="11" fill="#FFFFFF" fill-opacity="0.48" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="0.8"/>
+    <rect x="276" y="-2" width="33" height="18" rx="9" fill="#0593C6"/>
+    <text x="292.5" y="10.5" text-anchor="middle" fill="#FCFFFF" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="700">5h</text>
+    <text x="325.5" y="10.5" text-anchor="middle" fill="#0D2030" fill-opacity="0.65" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="600">24h</text>
+
+    <!-- Mode switcher -->
+    <rect x="354" y="-4" width="84" height="22" rx="11" fill="#FFFFFF" fill-opacity="0.48" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="0.8"/>
+    <rect x="383" y="-2" width="26" height="18" rx="9" fill="url(#brandDot)"/>
+    <circle cx="368" cy="7" r="3" fill="#0D2030" fill-opacity="0.55"/>
+    <rect x="391" y="3" width="10" height="8" rx="1.5" fill="none" stroke="#FFFFFF" stroke-width="1.4"/>
+    <rect x="418" y="3" width="8" height="8" rx="1.5" fill="none" stroke="#0D2030" stroke-opacity="0.55" stroke-width="1.3"/>
+
+    <!-- Action chips -->
+    <circle cx="458" cy="7" r="11" fill="#FFFFFF" fill-opacity="0.48" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="0.8"/>
+    <circle cx="486" cy="7" r="11" fill="#FFFFFF" fill-opacity="0.48" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="0.8"/>
+    <text x="458" y="10.5" text-anchor="middle" fill="#0D2030" fill-opacity="0.72" font-size="10.5">⇄</text>
+    <text x="486" y="10.5" text-anchor="middle" fill="#0D2030" fill-opacity="0.72" font-size="11">↻</text>
+  </g>
+
+  <!-- Horizontal Gauges -->
+  <!-- Tile 1: AGY -->
+  <g transform="translate(185, 434)">
+    <rect x="-66" y="-44" width="132" height="136" rx="22" fill="#FFFFFF" fill-opacity="0.34" stroke="#FFFFFF" stroke-opacity="0.68" stroke-width="0.8"/>
+    <circle r="27" fill="none" stroke="#0D2030" stroke-opacity="0.11" stroke-width="5" stroke-linecap="round" stroke-dasharray="132.3 169.6" transform="rotate(129.6)"/>
+    <circle r="27" fill="none" stroke="#0593C6" stroke-width="5" stroke-linecap="round" stroke-dasharray="108.5 169.6" transform="rotate(129.6)"/>
+    <path d="M0 -8.5 C1 -2.8 2.8 -1 8.5 0 C2.8 1 1 2.8 0 8.5 C-1 2.8 -2.8 1 -8.5 0 C-2.8 -1 -1 -2.8 0 -8.5 Z" fill="none" stroke="#0D2030" stroke-width="1.8" transform="translate(0,-2)"/>
+    <rect x="-13" y="20" width="26" height="13" rx="6.5" fill="#FCFFFF" fill-opacity="0.92" stroke="#FFFFFF" stroke-width="0.7"/>
+    <text x="0" y="29.5" text-anchor="middle" fill="#0593C6" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="8.5" font-weight="700">5H</text>
+    <text x="0" y="54" text-anchor="middle" fill="#0D2030" font-family="-apple-system, 'SF Pro Rounded', sans-serif" font-size="20" font-weight="800">82%</text>
+    <text x="0" y="69" text-anchor="middle" fill="#0D2030" fill-opacity="0.78" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="600">AGY · 4h 40m</text>
+    <rect x="-40" y="77" width="80" height="4" rx="2" fill="#0D2030" fill-opacity="0.11"/>
+    <rect x="-40" y="77" width="30" height="4" rx="2" fill="url(#skyBar)"/>
+  </g>
+
+  <!-- Tile 2: Codex -->
+  <g transform="translate(349, 434)">
+    <circle r="27" fill="none" stroke="#0D2030" stroke-opacity="0.11" stroke-width="5" stroke-linecap="round" stroke-dasharray="132.3 169.6" transform="rotate(129.6)"/>
+    <circle r="27" fill="none" stroke="#0EA5E9" stroke-width="5" stroke-linecap="round" stroke-dasharray="132.3 169.6" transform="rotate(129.6)"/>
+    <g transform="translate(0,-2)" stroke="#0D2030" stroke-width="1.8" stroke-linecap="round" fill="none">
+      <circle r="4"/>
+      <line x1="0" y1="-8.5" x2="0" y2="-6"/><line x1="0" y1="6" x2="0" y2="8.5"/>
+      <line x1="-7.4" y1="-4.2" x2="-5.2" y2="-3"/><line x1="5.2" y1="3" x2="7.4" y2="4.2"/>
+      <line x1="7.4" y1="-4.2" x2="5.2" y2="-3"/><line x1="-5.2" y1="3" x2="-7.4" y2="4.2"/>
+    </g>
+    <rect x="-13" y="20" width="26" height="13" rx="6.5" fill="#FCFFFF" fill-opacity="0.92" stroke="#FFFFFF" stroke-width="0.7"/>
+    <text x="0" y="29.5" text-anchor="middle" fill="#0593C6" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="8.5" font-weight="700">5H</text>
+    <text x="0" y="54" text-anchor="middle" fill="#0D2030" font-family="-apple-system, 'SF Pro Rounded', sans-serif" font-size="20" font-weight="800">100%</text>
+    <text x="0" y="69" text-anchor="middle" fill="#0D2030" fill-opacity="0.78" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="600">Codex · 3h 43m</text>
+    <rect x="-40" y="77" width="80" height="4" rx="2" fill="#0D2030" fill-opacity="0.11"/>
+    <rect x="-40" y="77" width="12" height="4" rx="2" fill="url(#pinkBar)"/>
+  </g>
+
+  <!-- Tile 3: Claude -->
+  <g transform="translate(513, 434)">
+    <circle r="27" fill="none" stroke="#0D2030" stroke-opacity="0.11" stroke-width="5" stroke-linecap="round" stroke-dasharray="132.3 169.6" transform="rotate(129.6)"/>
+    <circle r="27" fill="none" stroke="#D83995" stroke-width="5" stroke-linecap="round" stroke-dasharray="132.3 169.6" transform="rotate(129.6)"/>
+    <g transform="translate(0,-2)" stroke="#0D2030" stroke-width="1.9" stroke-linecap="round">
+      <line x1="0" y1="-8" x2="0" y2="8"/><line x1="-8" y1="0" x2="8" y2="0"/>
+      <line x1="-5.6" y1="-5.6" x2="5.6" y2="5.6"/><line x1="5.6" y1="-5.6" x2="-5.6" y2="5.6"/>
+    </g>
+    <rect x="-13" y="20" width="26" height="13" rx="6.5" fill="#FCFFFF" fill-opacity="0.92" stroke="#FFFFFF" stroke-width="0.7"/>
+    <text x="0" y="29.5" text-anchor="middle" fill="#0593C6" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="8.5" font-weight="700">5H</text>
+    <text x="0" y="54" text-anchor="middle" fill="#0D2030" font-family="-apple-system, 'SF Pro Rounded', sans-serif" font-size="20" font-weight="800">100%</text>
+    <text x="0" y="69" text-anchor="middle" fill="#0D2030" fill-opacity="0.78" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="600">Claude · local</text>
+    <rect x="-40" y="77" width="80" height="4" rx="2" fill="#0D2030" fill-opacity="0.09"/>
+  </g>
+
+  <!-- Quick Handoff Bar -->
+  <line x1="100" y1="538" x2="598" y2="538" stroke="#0D2030" stroke-opacity="0.11" stroke-width="1"/>
+  <g transform="translate(100, 552)">
+    <rect x="0" y="0" width="158" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.52" stroke="#FFFFFF" stroke-opacity="0.86" stroke-width="0.9"/>
+    <circle cx="34" cy="17" r="3.5" fill="#0593C6"/>
+    <text x="86" y="21" text-anchor="middle" fill="#0D2030" font-family="-apple-system, sans-serif" font-size="12" font-weight="600">AGY → Codex</text>
+
+    <rect x="170" y="0" width="158" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.52" stroke="#FFFFFF" stroke-opacity="0.86" stroke-width="0.9"/>
+    <circle cx="196" cy="17" r="3.5" fill="#D83995"/>
+    <text x="256" y="21" text-anchor="middle" fill="#0D2030" font-family="-apple-system, sans-serif" font-size="12" font-weight="600">Codex → Claude</text>
+
+    <rect x="340" y="0" width="158" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.52" stroke="#FFFFFF" stroke-opacity="0.86" stroke-width="0.9"/>
+    <text x="419" y="21" text-anchor="middle" fill="#0D2030" font-family="-apple-system, sans-serif" font-size="12" font-weight="600">Copy Active</text>
+  </g>
+
+  <!-- ==================== 3. CONNECTIONS & LIVE QUOTA ONBOARDING ==================== -->
+  <text x="891" y="314" text-anchor="middle" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="11.5" font-weight="600" letter-spacing="1">FIRST-LAUNCH CONNECTIONS &amp; LIVE CLI ENGINE</text>
+
+  <g filter="url(#cardShadow)">
+    <g clip-path="url(#connClip)">
+      <rect x="658" y="328" width="466" height="278" fill="url(#connBase)"/>
+      <rect x="658" y="328" width="466" height="278" fill="url(#connAura1)"/>
+      <rect x="658" y="328" width="466" height="278" fill="url(#connAura2)"/>
+    </g>
+    <rect x="658.5" y="328.5" width="465" height="277" rx="33.5" fill="none" stroke="url(#connRim)" stroke-width="1"/>
+  </g>
+
+  <g transform="translate(684, 354)">
+    <circle cx="5" cy="7" r="5" fill="url(#brandDot)"/>
+    <text x="18" y="12" fill="#FCFFFF" font-family="-apple-system, 'SF Pro Rounded', sans-serif" font-size="15.5" font-weight="700">Connections &amp; Accounts</text>
+    <rect x="208" y="-3" width="90" height="20" rx="10" fill="#0593C6" fill-opacity="0.22"/>
+    <text x="253" y="10.5" text-anchor="middle" fill="#60D6FF" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="700">3/3 connected</text>
+
+    <!-- Row 1: Antigravity -->
+    <g transform="translate(0, 32)">
+      <rect width="414" height="54" rx="16" fill="#FCFFFF" fill-opacity="0.08" stroke="#60D6FF" stroke-opacity="0.26" stroke-width="0.9"/>
+      <circle cx="28" cy="27" r="15" fill="#0593C6" fill-opacity="0.20" stroke="#0593C6" stroke-opacity="0.55" stroke-width="1"/>
+      <path d="M28 20 C28.8 24.5 30.5 26.2 35 27 C30.5 27.8 28.8 29.5 28 34 C27.2 29.5 25.5 27.8 21 27 C25.5 26.2 27.2 24.5 28 20 Z" fill="none" stroke="#60D6FF" stroke-width="1.5"/>
+      <text x="54" y="23" fill="#FCFFFF" font-family="-apple-system, sans-serif" font-size="13" font-weight="700">Antigravity</text>
+      <rect x="132" y="10" width="66" height="17" rx="8.5" fill="#29CC8F" fill-opacity="0.18"/>
+      <text x="165" y="21.5" text-anchor="middle" fill="#34D399" font-family="-apple-system, sans-serif" font-size="9.5" font-weight="700">● Live Quota</text>
+      <text x="54" y="40" fill="#FCFFFF" fill-opacity="0.62" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="10">5h 82% left · 7d 37% left · via agy usage</text>
+    </g>
+
+    <!-- Row 2: Codex CLI -->
+    <g transform="translate(0, 95)">
+      <rect width="414" height="54" rx="16" fill="#FCFFFF" fill-opacity="0.08" stroke="#60D6FF" stroke-opacity="0.26" stroke-width="0.9"/>
+      <circle cx="28" cy="27" r="15" fill="#0EA5E9" fill-opacity="0.20" stroke="#0EA5E9" stroke-opacity="0.55" stroke-width="1"/>
+      <circle cx="28" cy="27" r="4" fill="none" stroke="#7DD3FC" stroke-width="1.5"/>
+      <text x="54" y="23" fill="#FCFFFF" font-family="-apple-system, sans-serif" font-size="13" font-weight="700">Codex CLI</text>
+      <rect x="128" y="10" width="66" height="17" rx="8.5" fill="#29CC8F" fill-opacity="0.18"/>
+      <text x="161" y="21.5" text-anchor="middle" fill="#34D399" font-family="-apple-system, sans-serif" font-size="9.5" font-weight="700">● Live Quota</text>
+      <text x="54" y="40" fill="#FCFFFF" fill-opacity="0.62" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="10">5h 100% left · <tspan fill="#FF86CA" font-weight="700">7d 13% left</tspan> · codex app-server</text>
+    </g>
+
+    <!-- Row 3: Claude Code -->
+    <g transform="translate(0, 158)">
+      <rect width="414" height="54" rx="16" fill="#FCFFFF" fill-opacity="0.06" stroke="#FCFFFF" stroke-opacity="0.16" stroke-width="0.9"/>
+      <circle cx="28" cy="27" r="15" fill="#D83995" fill-opacity="0.20" stroke="#D83995" stroke-opacity="0.55" stroke-width="1"/>
+      <text x="28" y="31.5" text-anchor="middle" fill="#FF86CA" font-size="15" font-weight="700">*</text>
+      <text x="54" y="23" fill="#FCFFFF" font-family="-apple-system, sans-serif" font-size="13" font-weight="700">Claude Code</text>
+      <rect x="142" y="10" width="92" height="17" rx="8.5" fill="#0593C6" fill-opacity="0.22"/>
+      <text x="188" y="21.5" text-anchor="middle" fill="#60D6FF" font-family="-apple-system, sans-serif" font-size="9.5" font-weight="700">● Connected</text>
+      <text x="54" y="40" fill="#FCFFFF" fill-opacity="0.62" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="10">oauth token · live OAuth or local fallback</text>
+    </g>
+  </g>
+</svg>

@@ -2,82 +2,113 @@
 
 [![CI](https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml/badge.svg)](https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![macOS](https://img.shields.io/badge/macOS-14%2B%20%7C%2027.3%20%E7%81%B5%E5%8A%A8%E5%B2%9B-0593C6.svg)](https://github.com/YaooGo/NotchRelay/releases/latest)
 
-> **面向 Antigravity · Codex CLI · Claude Code 的无缝上下文交接引擎 + macOS 刘海屏「灵动岛」配额监控悬浮窗。**
+> **面向 Antigravity · Codex CLI · Claude Code 的实时额度监控与零摩擦上下文交接引擎 — 深度融入 macOS 原生灵动岛与 Apple Liquid Glass。**
 
-[English README](README.md) · [技术设计文档 (DESIGN.md)](DESIGN.md)
+[English README](README.md) · [技术设计文档 (DESIGN.md)](DESIGN.md) · [Releases 下载](https://github.com/YaooGo/NotchRelay/releases/latest)
+
+<p align="center">
+  <img src="docs/assets/hero-showcase.svg" alt="NotchRelay 原生 macOS 灵动岛、横屏长虹毛玻璃条与首次连接引导" width="100%" />
+</p>
 
 ---
 
-## 核心能力
+## 核心特性
 
-在日常开发中，我们经常在 **Antigravity (AGY)**、**Codex CLI** 与 **Claude Code** 之间切换，既容易丢失上下文，也很难一眼看清各工具的额度消耗。NotchRelay **100% 本地运行、零云端上报、不读取任何 API Key**：
+日常开发中，我们经常在 **Antigravity (AGY)**、**Codex CLI** 和 **Claude Code** 之间切换，既不想切工具后从头交代背景，也希望一眼看清每个工具真实剩余额度。NotchRelay **100% 本地运行、零云端上报、不保存任何 API Key**：
 
-1. **零摩擦上下文交接（Go 核心 CLI）**
-   - 自动发现本机 AGY（含 `~/.gemini/antigravity/brain` 与 Orca 托管会话）、Codex CLI（`~/.codex/sessions`）、Claude Code（`~/.claude/projects`）的本地会话日志。
-   - 快速蒸馏生成 **< 4 KB 的紧凑 Markdown 交接包**（核心目标、近期指令、涉及文件、`git status` / `git diff --stat`、近期关键工具调用与结论）。
-   - 一键写入剪贴板、生成 `.notchrelay-handoff.md`，或直接在原工作目录拉起目标 CLI 继续干活。
-2. **macOS 刘海屏「灵动岛」HUD（SwiftUI + AppKit）**
-   - **毛玻璃质感**：收起胶囊与展开卡片均采用多层实时背景模糊 + 顶部高光 + 边缘轮廓光。
-   - **收起态**：贴合 MacBook 刘海（非刘海屏自动降级为顶部居中悬浮胶囊），**一次展示所有已检测到的订阅**（AGY / Codex / Claude 状态点 + 实时额度百分比），当前活跃 Agent 高亮显示。
-   - **展开态**（悬停/点击弹簧动画展开）：
-     - 各 Agent 滚动窗口 Token 用量条、5h/7d 限额标签、真实 Codex 限额重置倒计时，卡片高度随订阅数量自适应；
-     - 一键跨工具交接按钮：`AGY → Codex`、`Codex → Claude`、`Claude → AGY`、`Copy Active`。
-   - **可拖动 · 可收进菜单栏**：在任意非按钮区域按住即可拖动 HUD（自动记住位置）；也可将 HUD 收进菜单栏，状态栏会显示紧凑额度摘要（`AGY 26% · Codex 62% · Claude 26%`），左键点开 HUD，右键打开菜单。
+### 1. 实时服务端额度引擎（Go CLI）
+告别不准的本地估算，直接并发调用官方本地 CLI 获取精确剩余额度与重置倒计时（内置 60 秒磁盘缓存与异常保留容错）：
+- **Antigravity (AGY)**：调用官方 `agy usage --json`，实时获取 `5h` 与 `7d` 剩余比例及重置时间（`live_cli`）。
+- **Codex CLI**：通过官方 `codex app-server --listen stdio://` JSON-RPC 读取 `account/rateLimits/read` 与 `account/read`，实时获取 `5h`/`7d` 限额、套餐与 Workspace（`live_rpc`）。
+- **Claude Code**：通过 `claude auth status` 检测登录态，有 OAuth 凭证时直连实时额度接口，无凭证时平滑回退 `~/.claude/projects` 本地日志，不弹打扰性的 Keychain 密码窗。
+- **只展示你实际拥有的订阅**：未登录/未使用的 Agent 会自动在 HUD 与交接路由中隐藏。
+
+### 2. 原生 macOS 27.3 灵动岛 + 三形态液态毛玻璃 HUD
+- **系统级原生灵动岛（`ActivityKit` + `WidgetKit`）**：在 macOS 27.3+ 上深度融入硬件灵动岛（可与网易云音乐 / Apple Music 播放胶囊共存，退出 App 自动彻底清理残留）。
+- **三种布局一键切换（`⌘1` / `⌘2` / `⌘3`）**：
+  - **原生灵动岛**：无内框、无描边的纯黑渐隐长虹磨砂玻璃光幕；
+  - **横屏毛玻璃条**：可自由拖动的 Apple Liquid Glass 悬浮卡片，集成一键上下文交接；
+  - **竖屏毛玻璃 Dock**：贴边窄条 + 自动避让侧边详情面板与 Token 波形图。
+- **280° 开口 `5H` 主圆环 + 底部 `7d` 周额度细进度条**：底部缺口内嵌 `5H` 徽标，一眼突出 5 小时核心额度；周额度收束为精致副油表细条（余量 ≤15% 自动亮起热粉 `#D83995` 警示）。
+- **全局「剩余 % / 已用 %」切换**：默认展示更直觉的 **剩余额度（Remaining %）**，一键切换同步生效于灵动岛、横屏条、竖屏 Dock 与菜单栏。
+
+### 3. 24 小时真实太阳昼夜流转长虹毛玻璃天光
+无需任何定位权限，直接依据本机时区时间平滑演进真实日照色温，横屏/竖屏毛玻璃与原生灵动岛同步流转：
+
+<p align="center">
+  <img src="docs/assets/circadian-sky-strip.svg" alt="24 小时真实太阳长虹毛玻璃天光：清晨、正午、午后、傍晚、夜晚" width="100%" />
+</p>
+
+> 右键菜单栏图标 → **Sky Atmosphere**，可随时手动预览 **Morning（清晨橘金日出）**、**Noon（正午天蓝）**、**Afternoon（午后暖金）**、**Sunset（傍晚落日橘红）**、**Night（夜晚深蓝月光）**，或保持 **Auto (Local Time)** 随太阳自动流转。
+
+### 4. 首次启动连接引导 & 零摩擦上下文交接
+- **Connections & Accounts 引导页（`⌘,`）**：首次打开自动弹出，直观展示三个 CLI 的安装/登录状态与实时 `5h`/`7d` 额度胶囊，未登录时一键 **Sign In** 打开 Terminal 运行官方登录命令（`agy login` / `codex login` / `claude auth login`）。
+- **紧凑上下文交接（< 4 KB）**：自动提炼最近会话的目标、关键指令、修改文件、`git status` / `git diff --stat`，一键复制到剪贴板、写入 `.notchrelay-handoff.md`，或直接在新终端（Terminal / iTerm2）中打开目标 CLI 继续干活。
 
 ---
 
 ## 快速开始
 
-### 1. 安装 macOS 客户端（推荐：直接下载 `.dmg` 安装包）
+### 1. 安装 macOS 客户端（推荐：下载 `.dmg`）
 
 1. 前往 [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest) 下载最新的 **`NotchRelay-v*-macos-arm64.dmg`**；
 2. 双击打开 `.dmg`，将 **NotchRelay.app** 拖入 **Applications（应用程序）**；
-3. 由于开源版暂未购买 Apple 开发者证书，首次打开如提示「无法验证开发者」，执行一次即可：
+3. 开源版采用 Ad-hoc 签名，首次打开若提示「无法验证开发者」，执行一次即可：
    ```bash
    xattr -cr /Applications/NotchRelay.app
    ```
-4. 从聚焦搜索（Spotlight）或应用程序启动 **NotchRelay**——悬停即可展开毛玻璃 HUD，按住可自由拖到屏幕任意位置，点 📌 按钮可固定常驻显示。
+4. 启动 **NotchRelay**，首次打开会自动弹出 **Connections & Accounts** 引导页完成本机 CLI 检测并开始展示实时额度。
 
-### 2. 使用 Go CLI（支持 macOS / Linux）
-
-可在 [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest) 直接下载对应平台的 CLI 压缩包，或源码编译：
+### 2. 使用 Go CLI（macOS / Linux）
 
 ```bash
 # 编译零依赖 Go CLI
 make build-core
 
+# 探测本机已安装的 Agent CLI、登录状态与实时 5h / 7d 额度
+./dist/notchrelay providers
+./dist/notchrelay providers --refresh --json
+
 # 无需本地日志，直接体验 Demo 模式
 ./dist/notchrelay ls --demo
 ./dist/notchrelay usage --demo
 
-# 查看本机真实会话与 5 小时滚动窗口用量
+# 查看本机真实会话与实时额度
 ./dist/notchrelay ls --limit 10
 ./dist/notchrelay usage --window 5h
-./dist/notchrelay usage --window 5h --json
+./dist/notchrelay usage --window 5h --refresh --json
 
 # 生成上下文交接包（默认自动复制到剪贴板）
 ./dist/notchrelay handoff --from agy --to codex
-./dist/notchrelay handoff --from codex --to claude --stdout
+./dist/notchrelay handoff --from codex --to claude --open-terminal
 ./dist/notchrelay handoff --from claude --to agy --write-file
 ```
 
-### 3. 本地源码打包 `.dmg` 安装镜像（macOS 14+）
+### 3. 本地源码编译与开发（macOS 14+）
 
 ```bash
-make dmg    # 生成 dist/NotchRelay-v0.1.0-macos-arm64.dmg
+./scripts/dev.sh all   # 完整校验：Go vet + test -race + CLI 冒烟 + Release .app（含 27.3 灵动岛扩展）
+./scripts/dev.sh app   # 极速增量编译并拉起 NotchRelay.app
+make dmg               # 打包 dist/NotchRelay-v*-macos-arm64.dmg
 ```
 
 ---
 
-## 本地测试与开发
+## 配置与隐私
 
-```bash
-make test-core     # 运行 go vet 与 go test -race
-make build-macos   # 编译 SwiftUI macOS 应用
-```
+NotchRelay 完全在本地运行，支持通过环境变量覆盖默认路径或行为：
 
-支持通过环境变量覆盖日志目录（方便离线测试与自定义路径）：`NOTCHRELAY_AGY_DIR`、`NOTCHRELAY_CODEX_DIR`、`NOTCHRELAY_CLAUDE_DIR`。
+| 环境变量 | 说明 |
+| --- | --- |
+| `NOTCHRELAY_AGY_DIR` | 自定义 Antigravity 会话日志目录（冒号分隔） |
+| `NOTCHRELAY_CODEX_DIR` | 自定义 `~/.codex/sessions` 路径 |
+| `NOTCHRELAY_CLAUDE_DIR` | 自定义 `~/.claude/projects` 路径 |
+| `NOTCHRELAY_CACHE_DIR` | 自定义额度缓存目录（默认 `~/.cache/notchrelay`） |
+| `NOTCHRELAY_DISABLE_LIVE=1` | 禁用实时 CLI/RPC 探测，仅读取本地日志 |
+| `NOTCHRELAY_CLAUDE_OAUTH_TOKEN` | 可选：提供 Claude Code OAuth Token 以启用实时接口 |
+| `NOTCHRELAY_CLAUDE_KEYCHAIN=1` | 可选：显式开启读取 macOS 钥匙串 `"Claude Code-credentials"` |
 
 ## 开源协议
 
