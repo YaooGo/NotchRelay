@@ -26,6 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var showRemainingMenuItem: NSMenuItem?
     private var layoutMenuItems: [HUDLayoutMode: NSMenuItem] = [:]
     private var skyMenuItems: [CircadianPreset: NSMenuItem] = [:]
+    private var islandAutoMenuItem: NSMenuItem?
+    private var islandAgentMenuItems: [AgentKind: NSMenuItem] = [:]
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -118,6 +120,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         skyRootItem.submenu = skySubmenu
         menu.addItem(skyRootItem)
+
+        // Collapsed Dynamic Island Gauge Submenu
+        let islandGaugeRoot = NSMenuItem(title: "Dynamic Island Gauge", action: nil, keyEquivalent: "")
+        let islandGaugeSubmenu = NSMenu(title: "Dynamic Island Gauge")
+        let autoGaugeItem = NSMenuItem(title: "Auto (Follow Active)", action: #selector(selectIslandAgentAction(_:)), keyEquivalent: "")
+        autoGaugeItem.target = self
+        autoGaugeItem.representedObject = ""
+        islandGaugeSubmenu.addItem(autoGaugeItem)
+        self.islandAutoMenuItem = autoGaugeItem
+        islandGaugeSubmenu.addItem(.separator())
+        for kind in AgentKind.allCases {
+            let agentItem = NSMenuItem(title: kind.displayName, action: #selector(selectIslandAgentAction(_:)), keyEquivalent: "")
+            agentItem.target = self
+            agentItem.representedObject = kind.rawValue
+            islandGaugeSubmenu.addItem(agentItem)
+            islandAgentMenuItems[kind] = agentItem
+        }
+        islandGaugeRoot.submenu = islandGaugeSubmenu
+        menu.addItem(islandGaugeRoot)
 
         menu.addItem(.separator())
 
@@ -227,6 +248,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             .store(in: &cancellables)
 
+        bridge.$pinnedIslandAgent
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.syncNativeDynamicIsland()
+            }
+            .store(in: &cancellables)
+
         CircadianSkyManager.shared.$preset
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
@@ -276,7 +304,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 windowDuration: bridge.windowDuration,
                 demoMode: bridge.demoMode,
                 displayMode: bridge.quotaDisplayMode,
-                skyHour: CircadianSkyManager.shared.activeHour
+                skyHour: CircadianSkyManager.shared.activeHour,
+                pinnedAgent: bridge.pinnedIslandAgent
             )
         } else {
             NativeDynamicIslandBridge.shared.end()
@@ -372,6 +401,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         for (preset, item) in skyMenuItems {
             item.state = (CircadianSkyManager.shared.preset == preset) ? .on : .off
+        }
+        islandAutoMenuItem?.state = (bridge.pinnedIslandAgent == nil) ? .on : .off
+        let activeSet = Set((bridge.report?.agents ?? []).filter(\.hasActiveQuota).map(\.agent))
+        for (kind, item) in islandAgentMenuItems {
+            item.state = (bridge.pinnedIslandAgent == kind) ? .on : .off
+            item.isEnabled = activeSet.isEmpty || activeSet.contains(kind) || bridge.pinnedIslandAgent == kind
+        }
+    }
+
+    @objc private func selectIslandAgentAction(_ sender: NSMenuItem) {
+        let raw = (sender.representedObject as? String) ?? ""
+        if raw.isEmpty {
+            bridge.setPinnedIslandAgent(nil)
+        } else if let kind = AgentKind(rawValue: raw) {
+            bridge.setPinnedIslandAgent(kind)
         }
     }
 

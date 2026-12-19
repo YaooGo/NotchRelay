@@ -19,11 +19,7 @@ struct NotchView: View {
     private let windowOptions = ["5h", "24h"]
 
     private var activeAgent: AgentKind {
-        if let sessionAgent = bridge.report?.activeSession?.agent,
-           availableAgents.contains(where: { $0.agent == sessionAgent }) {
-            return sessionAgent
-        }
-        return availableAgents.first?.agent ?? .agy
+        bridge.resolvedIslandAgent(from: availableAgents)
     }
 
     private var availableAgents: [UsageSummary] {
@@ -474,8 +470,13 @@ struct NotchView: View {
                         entry: entry,
                         isSelected: controller.selectedAgent == entry.agent,
                         isHovered: controller.hoveredTileID == entry.id,
+                        isIslandPinned: bridge.pinnedIslandAgent == entry.agent,
+                        showPinControl: availableAgents.count > 1,
                         onHoverChange: { inside in
                             controller.hoveredTileID = inside ? entry.id : (controller.hoveredTileID == entry.id ? nil : controller.hoveredTileID)
+                        },
+                        onToggleIslandPin: {
+                            bridge.togglePinnedIslandAgent(entry.agent)
                         }
                     ) {
                         withAnimation(.spring(response: 0.28, dampingFraction: 0.80)) {
@@ -554,6 +555,40 @@ struct NotchView: View {
                 }
 
                 Spacer()
+
+                if availableAgents.count > 1 {
+                    let isPinned = bridge.pinnedIslandAgent == summary.agent
+                    Button {
+                        bridge.togglePinnedIslandAgent(summary.agent)
+                    } label: {
+                        HStack(spacing: 3.5) {
+                            Image(systemName: isPinned ? "pin.fill" : "pin")
+                                .font(.system(size: 8.5, weight: .bold))
+                            Text(isPinned ? "Island" : "Pin to Island")
+                                .font(.system(size: 9, weight: .semibold, design: .rounded))
+                        }
+                        .foregroundStyle(isPinned ? ThemePalette.iceWhite : ThemePalette.primaryText(colorScheme).opacity(0.86))
+                        .padding(.horizontal, 7.5)
+                        .padding(.vertical, 3)
+                        .background(
+                            isPinned ? ThemePalette.skyBlue : ThemePalette.chipFill(colorScheme),
+                            in: Capsule()
+                        )
+                        .overlay(
+                            Capsule().strokeBorder(
+                                isPinned ? ThemePalette.skyHighlight.opacity(0.6) : ThemePalette.chipBorder(colorScheme),
+                                lineWidth: 0.6
+                            )
+                        )
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help(
+                        isPinned
+                            ? "Pinned to collapsed Dynamic Island — click to return to Auto"
+                            : "Show \(summary.agent.shortLabel) in collapsed Dynamic Island"
+                    )
+                }
 
                 if let cost = summary.tokens.costUSD, cost > 0 {
                     Text(String(format: "$%.3f", cost))
