@@ -1,12 +1,22 @@
-# NotchRelay
+<p align="center">
+  <img src="docs/assets/app-icon.png" width="112" height="112" alt="NotchRelay 应用图标" />
+</p>
 
-[![CI](https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml/badge.svg)](https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![macOS](https://img.shields.io/badge/macOS-14%2B%20%7C%2027.3%20%E7%81%B5%E5%8A%A8%E5%B2%9B-0593C6.svg)](https://github.com/YaooGo/NotchRelay/releases/latest)
+<h1 align="center">NotchRelay</h1>
 
-> **面向 Antigravity · Codex CLI · Claude Code 的实时额度监控与零摩擦上下文交接引擎 — 深度融入 macOS 原生灵动岛与 Apple Liquid Glass。**
+<p align="center">
+  <a href="https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml"><img src="https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
+  <a href="https://github.com/YaooGo/NotchRelay/releases/latest"><img src="https://img.shields.io/badge/macOS-14%2B%20%7C%2027.3%20%E7%81%B5%E5%8A%A8%E5%B2%9B-0593C6.svg" alt="macOS 14+ | 27.3 灵动岛" /></a>
+</p>
 
-[English README](README.md) · [技术设计文档 (DESIGN.md)](DESIGN.md) · [Releases 下载](https://github.com/YaooGo/NotchRelay/releases/latest)
+<p align="center">
+  <strong>面向 Antigravity · Codex CLI · Claude Code 的实时额度监控与零摩擦上下文交接引擎 — 深度融入 macOS 原生灵动岛与 Apple Liquid Glass。</strong>
+</p>
+
+<p align="center">
+  <a href="README.md">English README</a> · <a href="DESIGN.md">技术设计文档 (DESIGN.md)</a> · <a href="https://github.com/YaooGo/NotchRelay/releases/latest">Releases 下载</a>
+</p>
 
 <p align="center">
   <img src="docs/assets/hero-showcase.svg" alt="NotchRelay 原生 macOS 灵动岛、横屏长虹毛玻璃条与首次连接引导" width="100%" />
@@ -44,7 +54,7 @@
 > 右键菜单栏图标 → **Sky Atmosphere**，可随时手动预览 **Morning（清晨橘金日出）**、**Noon（正午天蓝）**、**Afternoon（午后暖金）**、**Sunset（傍晚落日橘红）**、**Night（夜晚深蓝月光）**，或保持 **Auto (Local Time)** 随太阳自动流转。
 
 ### 4. 首次启动连接引导 & 零摩擦上下文交接
-- **Connections & Accounts 引导页（`⌘,`）**：首次打开自动弹出，直观展示三个 CLI 的安装/登录状态与实时 `5h`/`7d` 额度胶囊，未登录时一键 **Sign In** 打开 Terminal 运行官方登录命令（`agy login` / `codex login` / `claude auth login`）。
+- **Connections & Accounts 引导页（`⌘,`）**：首次打开自动弹出，直观展示三个 CLI 的安装/登录状态与实时 `5h`/`7d` 额度胶囊。点击 **Sign In** / **Switch** 后在后台静默完成官方 OAuth 流程、**直接拉起默认浏览器授权（零终端弹窗）**，授权完成后自动重扫并同步实时额度。
 - **紧凑上下文交接（< 4 KB）**：自动提炼最近会话的目标、关键指令、修改文件、`git status` / `git diff --stat`，一键复制到剪贴板、写入 `.notchrelay-handoff.md`，或直接在新终端（Terminal / iTerm2）中打开目标 CLI 继续干活。
 
 ---

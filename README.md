@@ -1,12 +1,22 @@
-# NotchRelay
+<p align="center">
+  <img src="docs/assets/app-icon.png" width="112" height="112" alt="NotchRelay App Icon" />
+</p>
 
-[![CI](https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml/badge.svg)](https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![macOS](https://img.shields.io/badge/macOS-14%2B%20%7C%2027.3%20Dynamic%20Island-0593C6.svg)](https://github.com/YaooGo/NotchRelay/releases/latest)
+<h1 align="center">NotchRelay</h1>
 
-> **Real-time quota monitor & zero-friction context handoff for Antigravity · Codex CLI · Claude Code — natively fused into macOS Dynamic Island and Liquid Glass.**
+<p align="center">
+  <a href="https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml"><img src="https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
+  <a href="https://github.com/YaooGo/NotchRelay/releases/latest"><img src="https://img.shields.io/badge/macOS-14%2B%20%7C%2027.3%20Dynamic%20Island-0593C6.svg" alt="macOS 14+ | 27.3 Dynamic Island" /></a>
+</p>
 
-[中文文档 (README_CN.md)](README_CN.md) · [Technical Design (DESIGN.md)](DESIGN.md) · [Releases](https://github.com/YaooGo/NotchRelay/releases/latest)
+<p align="center">
+  <strong>Real-time quota monitor &amp; zero-friction context handoff for Antigravity · Codex CLI · Claude Code — natively fused into macOS Dynamic Island and Liquid Glass.</strong>
+</p>
+
+<p align="center">
+  <a href="README_CN.md">中文文档 (README_CN.md)</a> · <a href="DESIGN.md">Technical Design (DESIGN.md)</a> · <a href="https://github.com/YaooGo/NotchRelay/releases/latest">Releases</a>
+</p>
 
 <p align="center">
   <img src="docs/assets/hero-showcase.svg" alt="NotchRelay Native macOS Dynamic Island, Horizontal Liquid Glass Bar & Connections Onboarding" width="100%" />
@@ -44,7 +54,7 @@ No location permissions required — NotchRelay follows your local clock (`TimeZ
 > Right-click the menu bar icon → **Sky Atmosphere** to preview **Morning · Sunrise**, **Noon · Clear Sky**, **Afternoon · Golden**, **Sunset · Dusk**, or **Night · Moonlight** anytime, or keep **Auto (Local Time)**.
 
 ### 4. First-Launch Connections & Zero-Friction Context Handoff
-- **Connections & Accounts Onboarding (`⌘,`)** — auto-opens on first launch, showing install/login state, live `5h`/`7d` quota pills, and 1-click **Sign In** (opens Terminal running `agy login`, `codex login`, or `claude auth login`).
+- **Connections & Accounts Onboarding (`⌘,`)** — auto-opens on first launch, showing install/login state and live `5h`/`7d` quota pills. Clicking **Sign In** or **Switch** opens your default browser directly for official OAuth sign-in (**zero Terminal windows**) and automatically syncs live quotas the moment authorization completes.
 - **Compact Context Handoff (< 4 KB)** — distills any recent session (primary goal, recent instructions, touched files, `git status` / `git diff --stat`, key tool calls) and delivers to clipboard, `.notchrelay-handoff.md`, or opens Terminal / iTerm2 directly in the workspace.
 
 ---
@@ -112,11 +122,13 @@ NotchRelay/
 │       └── config/                          # ~/.config/notchrelay/config.json + env overrides
 ├── macos/                                   # Native SwiftUI + AppKit app (macOS 14+)
 │   ├── Package.swift
+│   ├── Assets/AppIconSource.png             # 1024px Liquid Glass fluted-sky orb app icon master
 │   ├── Sources/NotchRelayApp/               # NotchView, GaugeViews, CircadianSky, ConnectionsWindow, VisualEffectView, CoreBridge
 │   └── LiveActivity/                        # macOS 27.3+ ActivityKit + WidgetKit Dynamic Island extension
 │       ├── NotchRelayIslandKit/             # Shared ActivityAttributes framework
 │       └── NotchRelayLiveExtension/         # Borderless fluted-glass Live Activity widget (.appex)
 └── scripts/
+    ├── make-icon.swift                      # Generates Apple-grid squircle AppIcon.icns from AppIconSource.png
     ├── build-app.sh                         # Bundles NotchRelay.app + embedded Go CLI
     ├── build-live-activity.sh               # Compiles & embeds macOS 27.3 Dynamic Island .appex (graceful no-op on macOS 14-26)
     └── dev.sh                               # Incremental dev workflow & pre-PR verification
