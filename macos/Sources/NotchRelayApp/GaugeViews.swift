@@ -198,7 +198,10 @@ struct HorizontalGaugeTile: View {
     let entry: GaugeEntry
     let isSelected: Bool
     let isHovered: Bool
+    var isIslandPinned: Bool = false
+    var showPinControl: Bool = false
     let onHoverChange: (Bool) -> Void
+    var onToggleIslandPin: (() -> Void)? = nil
     let onTap: () -> Void
 
     var body: some View {
@@ -310,6 +313,47 @@ struct HorizontalGaugeTile: View {
             .animation(.spring(response: 0.24, dampingFraction: 0.78), value: isHovered)
         }
         .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) {
+            if let onToggleIslandPin, isIslandPinned || (showPinControl && (isHovered || isSelected)) {
+                Button(action: onToggleIslandPin) {
+                    Image(systemName: isIslandPinned ? "pin.fill" : "pin")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .foregroundStyle(
+                            isIslandPinned
+                                ? ThemePalette.iceWhite
+                                : ThemePalette.secondaryText(colorScheme)
+                        )
+                        .frame(width: 20, height: 20)
+                        .background(
+                            isIslandPinned
+                                ? ThemePalette.skyBlue
+                                : ThemePalette.chipFill(colorScheme),
+                            in: Circle()
+                        )
+                        .overlay(
+                            Circle().strokeBorder(
+                                isIslandPinned
+                                    ? ThemePalette.skyHighlight.opacity(0.65)
+                                    : ThemePalette.chipBorder(colorScheme),
+                                lineWidth: 0.7
+                            )
+                        )
+                        .shadow(
+                            color: isIslandPinned ? ThemePalette.skyBlue.opacity(0.45) : .clear,
+                            radius: 4
+                        )
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .padding(5)
+                .help(
+                    isIslandPinned
+                        ? "Pinned to collapsed Dynamic Island — click to switch back to Auto"
+                        : "Pin \(entry.label) to collapsed Dynamic Island"
+                )
+                .transition(.scale(scale: 0.75).combined(with: .opacity))
+            }
+        }
         .onHover(perform: onHoverChange)
     }
 }
@@ -458,6 +502,24 @@ struct AgentDetailInspectorCard: View {
                     )
 
                 Spacer()
+
+                let isPinned = bridge.pinnedIslandAgent == summary.agent
+                Button {
+                    bridge.togglePinnedIslandAgent(summary.agent)
+                } label: {
+                    Image(systemName: isPinned ? "pin.fill" : "pin")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(isPinned ? ThemePalette.iceWhite : ThemePalette.primaryText(colorScheme).opacity(0.8))
+                        .frame(width: 24, height: 22)
+                        .background(
+                            isPinned ? ThemePalette.skyBlue : ThemePalette.chipFill(colorScheme),
+                            in: Capsule()
+                        )
+                        .overlay(Capsule().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.6))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help(isPinned ? "Pinned to collapsed Dynamic Island (click for Auto)" : "Pin \(summary.agent.shortLabel) to collapsed Dynamic Island")
 
                 Button {
                     onSwitchMode(.horizontal)

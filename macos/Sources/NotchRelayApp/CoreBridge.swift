@@ -6,6 +6,7 @@ import SwiftUI
 @MainActor
 final class CoreBridge: ObservableObject {
     private static let displayModeKey = "notchrelay.quotaDisplayMode"
+    private static let pinnedIslandAgentKey = "notchrelay.pinnedIslandAgent"
 
     @Published var report: UsageReport?
     @Published var providers: [ProviderStatus] = []
@@ -43,6 +44,54 @@ final class CoreBridge: ObservableObject {
     }() {
         didSet {
             UserDefaults.standard.set(quotaDisplayMode.rawValue, forKey: Self.displayModeKey)
+        }
+    }
+    /// Optional user-chosen agent pinned to the collapsed/minimal Dynamic Island gauge.
+    /// `nil` means Auto (follow the most recently active session).
+    @Published var pinnedIslandAgent: AgentKind? = {
+        guard let raw = UserDefaults.standard.string(forKey: CoreBridge.pinnedIslandAgentKey),
+              !raw.isEmpty else {
+            return nil
+        }
+        return AgentKind(rawValue: raw)
+    }() {
+        didSet {
+            if let pinnedIslandAgent {
+                UserDefaults.standard.set(pinnedIslandAgent.rawValue, forKey: Self.pinnedIslandAgentKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: Self.pinnedIslandAgentKey)
+            }
+        }
+    }
+
+    func resolvedIslandAgent(from availableAgents: [UsageSummary]) -> AgentKind {
+        if let pinned = pinnedIslandAgent,
+           availableAgents.contains(where: { $0.agent == pinned }) {
+            return pinned
+        }
+        if let sessionAgent = report?.activeSession?.agent,
+           availableAgents.contains(where: { $0.agent == sessionAgent }) {
+            return sessionAgent
+        }
+        return availableAgents.first?.agent ?? .agy
+    }
+
+    func togglePinnedIslandAgent(_ agent: AgentKind) {
+        if pinnedIslandAgent == agent {
+            pinnedIslandAgent = nil
+            showToast("Dynamic Island: Auto (follow active)")
+        } else {
+            pinnedIslandAgent = agent
+            showToast("Dynamic Island: Pinned \(agent.shortLabel)")
+        }
+    }
+
+    func setPinnedIslandAgent(_ agent: AgentKind?) {
+        pinnedIslandAgent = agent
+        if let agent {
+            showToast("Dynamic Island: Pinned \(agent.shortLabel)")
+        } else {
+            showToast("Dynamic Island: Auto (follow active)")
         }
     }
 

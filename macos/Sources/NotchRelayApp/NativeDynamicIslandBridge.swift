@@ -40,7 +40,8 @@ final class NativeDynamicIslandBridge {
         windowDuration: String,
         demoMode: Bool,
         displayMode: QuotaDisplayMode = .remaining,
-        skyHour: Double = CircadianSkyPalette.currentLocalHour()
+        skyHour: Double = CircadianSkyPalette.currentLocalHour(),
+        pinnedAgent: AgentKind? = nil
     ) {
         #if NOTCHRELAY_NATIVE_ISLAND
         guard #available(macOS 27.3, *) else { return }
@@ -48,6 +49,10 @@ final class NativeDynamicIslandBridge {
 
         let availableAgents = (report?.agents ?? []).filter(\.hasActiveQuota)
         let activeAgent: AgentKind = {
+            if let pinned = pinnedAgent,
+               availableAgents.contains(where: { $0.agent == pinned }) {
+                return pinned
+            }
             if let sessionAgent = report?.activeSession?.agent,
                availableAgents.contains(where: { $0.agent == sessionAgent }) {
                 return sessionAgent
