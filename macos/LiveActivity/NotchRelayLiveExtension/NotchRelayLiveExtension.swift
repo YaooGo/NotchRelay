@@ -60,8 +60,8 @@ struct NotchRelayLiveActivityWidget: Widget {
                                 .background(hotPink.opacity(0.85), in: Capsule())
                         }
                     }
-                    .padding(.leading, 14)
-                    .padding(.top, 8)
+                    .padding(.leading, 18)
+                    .padding(.top, 12)
                 }
 
                 DynamicIslandExpandedRegion(.trailing) {
@@ -75,18 +75,18 @@ struct NotchRelayLiveActivityWidget: Widget {
                             .foregroundStyle(iceWhite.opacity(0.74))
                             .lineLimit(1)
                     }
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 3.5)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
                     .background(
                         Capsule(style: .continuous)
-                            .fill(iceWhite.opacity(0.05))
+                            .fill(iceWhite.opacity(0.06))
                             .overlay(
                                 Capsule(style: .continuous)
                                     .strokeBorder(iceWhite.opacity(0.14), lineWidth: 0.5)
                             )
                     )
-                    .padding(.trailing, 14)
-                    .padding(.top, 7)
+                    .padding(.trailing, 18)
+                    .padding(.top, 11)
                 }
 
                 DynamicIslandExpandedRegion(.bottom) {
@@ -105,7 +105,7 @@ struct NotchRelayLiveActivityWidget: Widget {
             }
             .contentMargins(.horizontal, 0, for: .expanded)
             .contentMargins(.bottom, 0, for: .expanded)
-            .keylineTint(skyBlue.opacity(0.35))
+            .keylineTint(iceWhite.opacity(0.18))
             .widgetURL(URL(string: "notchrelay://open"))
         }
     }
@@ -214,9 +214,9 @@ struct NotchRelayLiveActivityWidget: Widget {
                             .frame(maxWidth: .infinity)
                     }
                 }
-                .padding(.horizontal, visibleGauges.count >= 4 ? 12 : 18)
-                .padding(.top, 12)
-                .padding(.bottom, 16)
+                .padding(.horizontal, 17)
+                .padding(.top, 10)
+                .padding(.bottom, 18)
             }
         }
     }

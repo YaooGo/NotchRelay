@@ -234,14 +234,14 @@ struct NotchView: View {
                 toastBanner(toast)
             }
         }
-        .padding(.vertical, 13)
-        .padding(.horizontal, 16)
+        .padding(.vertical, 16)
+        .padding(.horizontal, 18)
         .frame(minWidth: 452)
         .fixedSize(horizontal: true, vertical: true)
         .background {
-            LiquidGlassSurface(cornerRadius: 28)
+            LiquidGlassSurface(cornerRadius: 36)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
         .background(
             GeometryReader { geo in
                 Color.clear.preference(key: HUDContentSizeKey.self, value: geo.size)
@@ -358,17 +358,17 @@ struct NotchView: View {
                 toastBanner(toast)
             }
         }
-        .padding(.vertical, 13)
-        .padding(.horizontal, 16)
+        .padding(.vertical, 16)
+        .padding(.horizontal, 18)
         .frame(minWidth: 420)
         .fixedSize(horizontal: true, vertical: true)
         .background {
             ZStack {
-                LiquidGlassSurface(cornerRadius: 28)
+                LiquidGlassSurface(cornerRadius: 36)
                 WindowDragArea()
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
         .background(
             GeometryReader { geo in
                 Color.clear.preference(key: HUDContentSizeKey.self, value: geo.size)
@@ -585,15 +585,15 @@ struct NotchView: View {
             }
             .padding(.top, 2)
         }
-        .padding(.vertical, 10)
-        .padding(.horizontal, 8)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 10)
         .background {
             ZStack {
-                LiquidGlassSurface(cornerRadius: 26)
+                LiquidGlassSurface(cornerRadius: 32)
                 WindowDragArea()
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
     }
 
     // MARK: - Shared Controls

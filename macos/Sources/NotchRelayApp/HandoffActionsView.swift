@@ -147,11 +147,11 @@ struct HandoffActionsView: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
-            .padding(.horizontal, 7)
-            .background(ThemePalette.chipFill(colorScheme), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .padding(.vertical, 7)
+            .padding(.horizontal, 9)
+            .background(ThemePalette.chipFill(colorScheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.7)
             )
         }
