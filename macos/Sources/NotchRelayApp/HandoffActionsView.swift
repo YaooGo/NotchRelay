@@ -114,6 +114,7 @@ struct HandoffActionsView: View {
                     : LinearGradient(colors: [.clear, .clear], startPoint: .leading, endPoint: .trailing),
                 in: Capsule()
             )
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
     }

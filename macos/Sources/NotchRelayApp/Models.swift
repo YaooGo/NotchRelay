@@ -74,15 +74,52 @@ struct SessionMeta: Codable, Sendable {
     }
 }
 
+enum QuotaDisplayMode: String, CaseIterable, Identifiable, Sendable {
+    case remaining
+    case used
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .remaining: return "Remaining %"
+        case .used: return "Used %"
+        }
+    }
+
+    var shortCaption: String {
+        switch self {
+        case .remaining: return "left"
+        case .used: return "used"
+        }
+    }
+
+    func displayPercent(usedPercent: Double) -> Double {
+        let clampedUsed = min(max(usedPercent, 0), 100)
+        switch self {
+        case .remaining:
+            return max(0, min(100, 100.0 - clampedUsed))
+        case .used:
+            return clampedUsed
+        }
+    }
+
+    func isWarning(usedPercent: Double) -> Bool {
+        usedPercent >= 85.0
+    }
+}
+
 struct RateLimitWindow: Codable, Sendable {
     let usedPercent: Double
     let windowMinutes: Int
     let resetsAt: Date?
+    let label: String?
 
     enum CodingKeys: String, CodingKey {
         case usedPercent = "used_percent"
         case windowMinutes = "window_minutes"
         case resetsAt = "resets_at"
+        case label
     }
 }
 
@@ -92,6 +129,10 @@ struct UsageSummary: Codable, Identifiable, Sendable {
     let agent: AgentKind
     let displayName: String
     let available: Bool
+    let installed: Bool?
+    let authenticated: Bool?
+    let quotaSource: String?
+    let accountLabel: String?
     let windowSeconds: Int64
     let sessionCount: Int
     let tokens: TokenUsage
@@ -102,9 +143,31 @@ struct UsageSummary: Codable, Identifiable, Sendable {
     let rateLimitSecondary: RateLimitWindow?
     let latestSession: SessionMeta?
 
+    var isLiveQuota: Bool {
+        switch quotaSource {
+        case "live_cli", "live_rpc", "live_oauth":
+            return true
+        default:
+            return false
+        }
+    }
+
+    var sourceBadgeLabel: String {
+        switch quotaSource {
+        case "live_cli", "live_rpc", "live_oauth":
+            return "Live"
+        case "demo":
+            return "Demo"
+        default:
+            return "Local"
+        }
+    }
+
     enum CodingKeys: String, CodingKey {
-        case agent, available, tokens
+        case agent, available, installed, authenticated, tokens
         case displayName = "display_name"
+        case quotaSource = "quota_source"
+        case accountLabel = "account_label"
         case windowSeconds = "window_seconds"
         case sessionCount = "session_count"
         case budgetTokens = "budget_tokens"
@@ -113,6 +176,60 @@ struct UsageSummary: Codable, Identifiable, Sendable {
         case rateLimitPrimary = "rate_limit_primary"
         case rateLimitSecondary = "rate_limit_secondary"
         case latestSession = "latest_session"
+    }
+}
+
+struct ProviderStatus: Codable, Identifiable, Sendable {
+    var id: String { agent.rawValue }
+
+    let agent: AgentKind
+    let displayName: String
+    let installed: Bool
+    let binaryPath: String?
+    let authenticated: Bool
+    let accountLabel: String?
+    let planType: String?
+    let quotaSource: String
+    let rateLimitPrimary: RateLimitWindow?
+    let rateLimitSecondary: RateLimitWindow?
+    let loginCommand: String?
+    let installCommand: String?
+    let error: String?
+    let checkedAt: Date
+
+    var isLiveQuota: Bool {
+        switch quotaSource {
+        case "live_cli", "live_rpc", "live_oauth":
+            return true
+        default:
+            return false
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case agent, installed, authenticated, error
+        case displayName = "display_name"
+        case binaryPath = "binary_path"
+        case accountLabel = "account_label"
+        case planType = "plan_type"
+        case quotaSource = "quota_source"
+        case rateLimitPrimary = "rate_limit_primary"
+        case rateLimitSecondary = "rate_limit_secondary"
+        case loginCommand = "login_command"
+        case installCommand = "install_command"
+        case checkedAt = "checked_at"
+    }
+}
+
+struct ProvidersReport: Codable, Sendable {
+    let schemaVersion: String
+    let generatedAt: Date
+    let providers: [ProviderStatus]
+
+    enum CodingKeys: String, CodingKey {
+        case providers
+        case schemaVersion = "schema_version"
+        case generatedAt = "generated_at"
     }
 }
 

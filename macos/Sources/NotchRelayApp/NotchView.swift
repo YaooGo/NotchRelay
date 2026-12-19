@@ -35,7 +35,11 @@ struct NotchView: View {
     }
 
     private var gaugeEntries: [GaugeEntry] {
-        GaugeEntry.build(from: availableAgents, windowLabel: bridge.windowDuration)
+        GaugeEntry.build(
+            from: availableAgents,
+            windowLabel: bridge.windowDuration,
+            displayMode: bridge.quotaDisplayMode
+        )
     }
 
     var body: some View {
@@ -123,7 +127,8 @@ struct NotchView: View {
                         cutout: cutout,
                         activeSummary: activeSummary,
                         availableSummaries: availableAgents,
-                        fallbackAgent: activeAgent
+                        fallbackAgent: activeAgent,
+                        displayMode: bridge.quotaDisplayMode
                     )
                 }
                 .frame(width: cutout.compactPillWidth, height: cutout.pillHeight)
@@ -205,6 +210,14 @@ struct NotchView: View {
 
                 windowSwitcher
                 modeQuickButtons(current: .dynamicIsland)
+
+                iconChipButton(
+                    systemName: "link",
+                    active: false,
+                    help: "Connections & Accounts"
+                ) {
+                    bridge.onOpenConnections?()
+                }
 
                 iconChipButton(
                     systemName: controller.isPinned ? "pin.fill" : "pin",
@@ -327,6 +340,14 @@ struct NotchView: View {
                 modeQuickButtons(current: .horizontal)
 
                 iconChipButton(
+                    systemName: "link",
+                    active: false,
+                    help: "Connections & Accounts"
+                ) {
+                    bridge.onOpenConnections?()
+                }
+
+                iconChipButton(
                     systemName: controller.showHorizontalHandoff ? "chevron.up" : "chevron.down",
                     active: false,
                     help: controller.showHorizontalHandoff ? "Hide Quick Handoff" : "Show Quick Handoff"
@@ -339,9 +360,9 @@ struct NotchView: View {
                 iconChipButton(
                     systemName: bridge.isRefreshing ? "arrow.triangle.2.circlepath" : "arrow.clockwise",
                     active: false,
-                    help: "Refresh usage"
+                    help: "Force refresh live quotas"
                 ) {
-                    Task { await bridge.refresh() }
+                    Task { await bridge.refresh(forceRefresh: true) }
                 }
             }
 
@@ -418,29 +439,58 @@ struct NotchView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 24)
         } else {
-            VStack(spacing: 4) {
-                Text("No active local subscriptions detected")
+            VStack(spacing: 6) {
+                Text("No connected coding agents yet")
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(ThemePalette.primaryText(colorScheme))
-                Text("Use Antigravity, Codex CLI, or Claude Code locally — or toggle Demo Mode.")
+                Text("Sign in to Antigravity, Codex CLI, or Claude Code to stream live quotas.")
                     .font(.system(size: 10))
                     .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+                Button {
+                    bridge.onOpenConnections?()
+                } label: {
+                    Text("Connect Agents…")
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(ThemePalette.iceWhite)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                        .background(ThemePalette.skyBlue, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 2)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 20)
+            .padding(.vertical, 16)
         }
 
         if let sel = controller.selectedAgent,
            let summary = availableAgents.first(where: { $0.agent == sel }) {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Text(summary.displayName)
                     .font(.system(size: 10.5, weight: .bold))
                     .foregroundStyle(ThemePalette.primaryText(colorScheme))
 
-                Text("\(Formatters.tokens(summary.tokens.totalTokens)) tok · \(summary.sessionCount) sess")
-                    .font(.system(size: 10, weight: .medium))
-                    .monospacedDigit()
-                    .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+                Text(summary.sourceBadgeLabel)
+                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(summary.isLiveQuota ? Color(red: 0.16, green: 0.80, blue: 0.56) : ThemePalette.secondaryText(colorScheme))
+                    .padding(.horizontal, 5.5)
+                    .padding(.vertical, 1.5)
+                    .background(
+                        (summary.isLiveQuota ? Color(red: 0.16, green: 0.80, blue: 0.56) : ThemePalette.skyBlue).opacity(0.14),
+                        in: Capsule()
+                    )
+
+                if let acct = summary.accountLabel, !acct.isEmpty {
+                    Text(acct)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+                        .lineLimit(1)
+                } else {
+                    Text("\(Formatters.tokens(summary.tokens.totalTokens)) tok · \(summary.sessionCount) sess")
+                        .font(.system(size: 10, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+                }
 
                 Spacer()
 
@@ -534,6 +584,7 @@ struct NotchView: View {
                 ForEach(availableAgents) { summary in
                     VerticalDockRow(
                         summary: summary,
+                        displayMode: bridge.quotaDisplayMode,
                         isSelected: controller.selectedAgent == summary.agent,
                         isHovered: controller.hoveredTileID == summary.id,
                         onHoverChange: { inside in
@@ -578,9 +629,9 @@ struct NotchView: View {
                 iconChipButton(
                     systemName: bridge.isRefreshing ? "arrow.triangle.2.circlepath" : "arrow.clockwise",
                     active: false,
-                    help: "Refresh usage"
+                    help: "Force refresh live quotas"
                 ) {
-                    Task { await bridge.refresh() }
+                    Task { await bridge.refresh(forceRefresh: true) }
                 }
             }
             .padding(.top, 2)
@@ -618,6 +669,7 @@ struct NotchView: View {
                             selected ? ThemePalette.skyBlue : Color.clear,
                             in: Capsule()
                         )
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
@@ -649,6 +701,7 @@ struct NotchView: View {
                                 : LinearGradient(colors: [.clear, .clear], startPoint: .leading, endPoint: .trailing),
                             in: Capsule()
                         )
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .help("Layout: \(mode.title)")
@@ -677,6 +730,7 @@ struct NotchView: View {
                 .overlay(
                     Circle().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.6)
                 )
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .help(help)

@@ -4,8 +4,12 @@ import SwiftUI
 
 @MainActor
 final class CoreBridge: ObservableObject {
+    private static let displayModeKey = "notchrelay.quotaDisplayMode"
+
     @Published var report: UsageReport?
+    @Published var providers: [ProviderStatus] = []
     @Published var isRefreshing = false
+    @Published var isProbingProviders = false
     @Published var lastError: String?
     @Published var toastMessage: String?
     @Published var demoMode: Bool = ProcessInfo.processInfo.environment["NOTCHRELAY_DEMO"] == "1" {
@@ -23,6 +27,19 @@ final class CoreBridge: ObservableObject {
             UserDefaults.standard.set(launchInTerminal, forKey: "notchrelay.launchInTerminal")
         }
     }
+    @Published var quotaDisplayMode: QuotaDisplayMode = {
+        if let raw = UserDefaults.standard.string(forKey: CoreBridge.displayModeKey),
+           let mode = QuotaDisplayMode(rawValue: raw) {
+            return mode
+        }
+        return .remaining
+    }() {
+        didSet {
+            UserDefaults.standard.set(quotaDisplayMode.rawValue, forKey: Self.displayModeKey)
+        }
+    }
+
+    var onOpenConnections: (() -> Void)?
 
     private var pollTimer: Timer?
     private var toastDismissTask: Task<Void, Never>?
@@ -47,7 +64,7 @@ final class CoreBridge: ObservableObject {
         }
     }
 
-    func refresh() async {
+    func refresh(forceRefresh: Bool = false) async {
         if isRefreshing {
             pendingRefresh = true
             return
@@ -71,6 +88,8 @@ final class CoreBridge: ObservableObject {
         var args = ["usage", "--window", requestedWindow, "--json"]
         if requestedDemo {
             args.append("--demo")
+        } else if forceRefresh {
+            args.append("--refresh")
         }
 
         do {
@@ -81,6 +100,58 @@ final class CoreBridge: ObservableObject {
         } catch {
             self.lastError = error.localizedDescription
         }
+    }
+
+    func refreshProviders(forceRefresh: Bool = false) async {
+        guard !isProbingProviders else { return }
+        isProbingProviders = true
+        defer { isProbingProviders = false }
+
+        guard let binary = Self.resolveBinaryPath() else {
+            lastError = "notchrelay CLI not found."
+            return
+        }
+
+        var args = ["providers", "--json"]
+        if forceRefresh {
+            args.append("--refresh")
+        }
+
+        do {
+            let output = try await Self.runProcess(executable: binary, arguments: args)
+            let decoded = try Formatters.makeJSONDecoder().decode(ProvidersReport.self, from: output)
+            self.providers = decoded.providers
+            await refresh(forceRefresh: false)
+        } catch {
+            showToast("Probe failed: \(error.localizedDescription)")
+        }
+    }
+
+    func launchLogin(for provider: ProviderStatus) {
+        let cmd = (provider.loginCommand?.isEmpty == false ? provider.loginCommand! : "\(provider.agent.rawValue) login")
+        let escaped = cmd.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let script = """
+        tell application "Terminal"
+            activate
+            do script "\(escaped)"
+        end tell
+        """
+        Task.detached(priority: .userInitiated) {
+            let proc = Process()
+            proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+            proc.arguments = ["-e", script]
+            try? proc.run()
+            proc.waitUntilExit()
+        }
+        showToast("Opened Terminal for \(provider.displayName) login — click Re-scan after signing in")
+    }
+
+    func copyInstallCommand(for provider: ProviderStatus) {
+        let cmd = provider.installCommand ?? ""
+        guard !cmd.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(cmd, forType: .string)
+        showToast("Copied \(provider.displayName) install command")
     }
 
     func openWorkspace(_ rawPath: String?, copyOnly: Bool = false) {

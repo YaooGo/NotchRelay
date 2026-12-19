@@ -97,8 +97,8 @@ enum ThemePalette {
             : Color(red: 0.05, green: 0.18, blue: 0.28).opacity(0.10)
     }
 
-    static func ringColors(for agent: AgentKind, percent: Double, isSecondaryWindow: Bool = false) -> [Color] {
-        if percent >= 85 {
+    static func ringColors(for agent: AgentKind, isWarning: Bool, isSecondaryWindow: Bool = false) -> [Color] {
+        if isWarning {
             return [hotPink, pinkHighlight]
         }
         if isSecondaryWindow {
@@ -114,8 +114,8 @@ enum ThemePalette {
         }
     }
 
-    static func accentColor(for agent: AgentKind, percent: Double = 0) -> Color {
-        if percent >= 85 {
+    static func accentColor(for agent: AgentKind, isWarning: Bool = false) -> Color {
+        if isWarning {
             return hotPink
         }
         switch agent {
@@ -128,8 +128,8 @@ enum ThemePalette {
         }
     }
 
-    static func percentColor(for percent: Double, scheme: ColorScheme) -> Color {
-        if percent >= 85 {
+    static func percentColor(isWarning: Bool, scheme: ColorScheme) -> Color {
+        if isWarning {
             return scheme == .dark ? pinkHighlight : hotPink
         }
         return primaryText(scheme)

@@ -1,16 +1,38 @@
 package usage
 
 import (
+	"context"
 	"time"
 
 	"github.com/YaooGo/NotchRelay/core/internal/adapter"
 	"github.com/YaooGo/NotchRelay/core/internal/model"
+	"github.com/YaooGo/NotchRelay/core/internal/quota"
 )
 
 const SchemaVersion = "v1"
 
-// Aggregate computes a unified rolling-window UsageReport across all registered adapters.
+// AggregateOptions configures live provider quota enrichment on top of local session logs.
+type AggregateOptions struct {
+	LiveQuota    bool
+	ForceRefresh bool
+	CachePath    string
+}
+
+// Aggregate computes a unified rolling-window UsageReport across all registered adapters (local logs only).
 func Aggregate(reg *adapter.Registry, window time.Duration, windowLabel string, nowFn func() time.Time) (*model.UsageReport, error) {
+	return AggregateWithOptions(context.Background(), reg, window, windowLabel, nowFn, AggregateOptions{})
+}
+
+// AggregateWithOptions computes a unified UsageReport, optionally enriching it with live provider
+// quota balances from official agent CLIs/RPCs (AGY, Codex, Claude Code).
+func AggregateWithOptions(
+	ctx context.Context,
+	reg *adapter.Registry,
+	window time.Duration,
+	windowLabel string,
+	nowFn func() time.Time,
+	opts AggregateOptions,
+) (*model.UsageReport, error) {
 	if nowFn == nil {
 		nowFn = time.Now
 	}
@@ -19,6 +41,15 @@ func Aggregate(reg *adapter.Registry, window time.Duration, windowLabel string, 
 	}
 	if windowLabel == "" {
 		windowLabel = window.String()
+	}
+
+	var liveSnap *quota.Snapshot
+	if opts.LiveQuota {
+		liveSnap = quota.FetchAll(ctx, quota.Options{
+			ForceRefresh: opts.ForceRefresh,
+			CachePath:    opts.CachePath,
+			Now:          nowFn,
+		})
 	}
 
 	report := &model.UsageReport{
@@ -32,14 +63,27 @@ func Aggregate(reg *adapter.Registry, window time.Duration, windowLabel string, 
 	for _, a := range reg.All() {
 		sum, err := a.Usage(window)
 		if err != nil {
-			report.Agents = append(report.Agents, model.UsageSummary{
+			sum = &model.UsageSummary{
 				Agent:         a.Kind(),
 				DisplayName:   a.Kind().DisplayName(),
 				Available:     false,
 				WindowSeconds: int64(window.Seconds()),
-			})
-			continue
+			}
 		}
+
+		if liveSnap != nil {
+			if st, ok := liveSnap.Providers[a.Kind()]; ok && st != nil {
+				overlayProviderStatus(sum, st)
+			}
+		}
+		if sum.QuotaSource == "" {
+			if sum.Available {
+				sum.QuotaSource = quota.SourceLocalOnly
+			} else {
+				sum.QuotaSource = quota.SourceDisconnected
+			}
+		}
+
 		report.Agents = append(report.Agents, *sum)
 		if sum.LatestSession != nil {
 			if active == nil || sum.LatestSession.UpdatedAt.After(active.UpdatedAt) {
@@ -50,4 +94,30 @@ func Aggregate(reg *adapter.Registry, window time.Duration, windowLabel string, 
 	}
 	report.ActiveSession = active
 	return report, nil
+}
+
+func overlayProviderStatus(sum *model.UsageSummary, st *model.ProviderStatus) {
+	sum.Installed = st.Installed
+	sum.Authenticated = st.Authenticated
+	if st.QuotaSource != "" {
+		sum.QuotaSource = st.QuotaSource
+	}
+	if st.AccountLabel != "" {
+		sum.AccountLabel = st.AccountLabel
+	}
+	if st.PlanType != "" {
+		sum.PlanType = st.PlanType
+	}
+	if st.Authenticated {
+		sum.Available = true
+	}
+	if st.RateLimitPrimary != nil {
+		cp := *st.RateLimitPrimary
+		sum.RateLimitPrimary = &cp
+		sum.BudgetUsedPercent = cp.UsedPercent
+	}
+	if st.RateLimitSecondary != nil {
+		cp := *st.RateLimitSecondary
+		sum.RateLimitSecondary = &cp
+	}
 }

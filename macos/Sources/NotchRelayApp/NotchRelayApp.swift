@@ -17,19 +17,30 @@ struct NotchRelayApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let bridge = CoreBridge()
     private let notchController = NotchWindowController()
+    private let connectionsController = ConnectionsWindowController()
     private var statusItem: NSStatusItem?
     private var statusMenu: NSMenu?
     private var tuckMenuItem: NSMenuItem?
     private var launchTerminalMenuItem: NSMenuItem?
+    private var showRemainingMenuItem: NSMenuItem?
     private var layoutMenuItems: [HUDLayoutMode: NSMenuItem] = [:]
+    private var skyMenuItems: [CircadianPreset: NSMenuItem] = [:]
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        bridge.onOpenConnections = { [weak self] in
+            guard let self else { return }
+            self.connectionsController.show(bridge: self.bridge, isFirstLaunch: false)
+        }
         notchController.attach(bridge: bridge)
         setupMenuBar()
         observeStatusChanges()
         syncNativeDynamicIsland()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self else { return }
+            self.connectionsController.showIfFirstLaunch(bridge: self.bridge)
+        }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -53,7 +64,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Invoked when the user clicks the expanded macOS 27.3 native Dynamic Island (`notchrelay://open`).
     func application(_ application: NSApplication, open urls: [URL]) {
-        guard urls.contains(where: { $0.scheme == "notchrelay" }) else { return }
+        guard let url = urls.first(where: { $0.scheme == "notchrelay" }) else { return }
+        if url.host == "connections" {
+            connectionsController.show(bridge: bridge, isFirstLaunch: false)
+            return
+        }
         if notchController.layoutMode == .dynamicIsland {
             notchController.setLayoutMode(.horizontal)
         } else {
@@ -76,6 +91,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.0"
         menu.addItem(withTitle: "NotchRelay v\(appVersion)", action: nil, keyEquivalent: "")
+
+        let connectionsItem = NSMenuItem(title: "Connections & Accounts…", action: #selector(openConnectionsAction), keyEquivalent: ",")
+        connectionsItem.target = self
+        menu.addItem(connectionsItem)
+
+        let showRemainingItem = NSMenuItem(title: "Show Remaining Quota (%)", action: #selector(toggleQuotaDisplayModeAction), keyEquivalent: "")
+        showRemainingItem.target = self
+        menu.addItem(showRemainingItem)
+        self.showRemainingMenuItem = showRemainingItem
+
+        // Circadian Sky Atmosphere Submenu
+        let skyRootItem = NSMenuItem(title: "Sky Atmosphere", action: nil, keyEquivalent: "")
+        let skySubmenu = NSMenu(title: "Sky Atmosphere")
+        for preset in CircadianPreset.allCases {
+            let item = NSMenuItem(title: preset.menuTitle, action: #selector(selectSkyPresetAction(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = preset.rawValue
+            skySubmenu.addItem(item)
+            skyMenuItems[preset] = item
+        }
+        skyRootItem.submenu = skySubmenu
+        menu.addItem(skyRootItem)
+
         menu.addItem(.separator())
 
         // Layout Mode Switcher
@@ -171,6 +209,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             .store(in: &cancellables)
 
+        bridge.$quotaDisplayMode
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.updateStatusItem(self.bridge.report)
+                self.syncNativeDynamicIsland()
+            }
+            .store(in: &cancellables)
+
+        CircadianSkyManager.shared.$preset
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.syncNativeDynamicIsland()
+            }
+            .store(in: &cancellables)
+
+        CircadianSkyManager.shared.$currentHour
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.syncNativeDynamicIsland()
+            }
+            .store(in: &cancellables)
+
         notchController.$layoutMode
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
@@ -194,7 +255,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NativeDynamicIslandBridge.shared.sync(
                 report: bridge.report,
                 windowDuration: bridge.windowDuration,
-                demoMode: bridge.demoMode
+                demoMode: bridge.demoMode,
+                displayMode: bridge.quotaDisplayMode,
+                skyHour: CircadianSkyManager.shared.activeHour
             )
         } else {
             NativeDynamicIslandBridge.shared.end()
@@ -217,9 +280,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
 
+        let mode = bridge.quotaDisplayMode
         let parts = (report?.agents ?? []).filter(\.available).map { summary in
-            let pct = summary.rateLimitPrimary?.usedPercent ?? summary.budgetUsedPercent
-            return String(format: "%@ %.0f%%", summary.agent.shortLabel, min(max(pct, 0), 100))
+            let used = summary.rateLimitPrimary?.usedPercent ?? summary.budgetUsedPercent
+            let pct = mode.displayPercent(usedPercent: used)
+            return String(format: "%@ %.0f%%", summary.agent.shortLabel, pct)
         }
         button.title = parts.isEmpty ? "NotchRelay" : parts.joined(separator: " · ")
         button.font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
@@ -254,9 +319,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         tuckMenuItem?.state = notchController.isTuckedInMenuBar ? .on : .off
         launchTerminalMenuItem?.state = bridge.launchInTerminal ? .on : .off
+        showRemainingMenuItem?.state = bridge.quotaDisplayMode == .remaining ? .on : .off
         for (mode, item) in layoutMenuItems {
             item.state = (notchController.layoutMode == mode) ? .on : .off
         }
+        for (preset, item) in skyMenuItems {
+            item.state = (CircadianSkyManager.shared.preset == preset) ? .on : .off
+        }
+    }
+
+    @objc private func selectSkyPresetAction(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let preset = CircadianPreset(rawValue: raw) else { return }
+        CircadianSkyManager.shared.preset = preset
+        bridge.showToast("Sky: \(preset.menuTitle)")
+    }
+
+    @objc private func openConnectionsAction() {
+        connectionsController.show(bridge: bridge, isFirstLaunch: false)
+    }
+
+    @objc private func toggleQuotaDisplayModeAction() {
+        bridge.quotaDisplayMode = (bridge.quotaDisplayMode == .remaining) ? .used : .remaining
+        bridge.showToast("Showing \(bridge.quotaDisplayMode.title)")
     }
 
     @objc private func selectDynamicIslandAction() {
@@ -297,7 +382,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func refreshAction() {
-        Task { await bridge.refresh() }
+        Task { await bridge.refresh(forceRefresh: true) }
     }
 
     @objc private func toggleDemoAction() {
