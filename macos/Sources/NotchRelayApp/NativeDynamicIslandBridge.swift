@@ -183,16 +183,32 @@ final class NativeDynamicIslandBridge {
     }
     #endif
 
+    var hasActiveActivity: Bool {
+        #if NOTCHRELAY_NATIVE_ISLAND
+        if #available(macOS 27.3, *) {
+            return activeActivityRef != nil || !Activity<NotchRelayIslandAttributes>.activities.isEmpty
+        }
+        #endif
+        return false
+    }
+
     func end() {
+        Task { await endAndWait() }
+    }
+
+    /// Ends all active NotchRelay Live Activities and awaits XPC delivery so quitting the app
+    /// never leaves an orphaned Live Activity spinning in the Dynamic Island.
+    func endAndWait() async {
         #if NOTCHRELAY_NATIVE_ISLAND
         guard #available(macOS 27.3, *) else { return }
         lastEncodedState = nil
         activeActivityRef = nil
         let activities = Activity<NotchRelayIslandAttributes>.activities
         for activity in activities {
-            Task {
-                await activity.end(nil, dismissalPolicy: .immediate)
-            }
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+        if !activities.isEmpty {
+            try? await Task.sleep(nanoseconds: 250_000_000)
         }
         #endif
     }

@@ -32,6 +32,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         syncNativeDynamicIsland()
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard NativeDynamicIslandBridge.shared.hasActiveActivity else {
+            return .terminateNow
+        }
+        Task { @MainActor in
+            await NativeDynamicIslandBridge.shared.endAndWait()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        // Safety fallback so termination can never hang.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         NativeDynamicIslandBridge.shared.end()
     }

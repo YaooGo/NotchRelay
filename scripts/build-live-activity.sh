@@ -177,8 +177,11 @@ PLIST
 
 chmod +x "$APP_DIR/Contents/MacOS/NotchRelay" "$APPEX_DIR/Contents/MacOS/NotchRelayLiveExtension"
 
-# 4. Ensure host Info.plist declares Live Activities, version bump, + notchrelay:// URL scheme
+# 4. Ensure host Info.plist declares Live Activities, version bump, + notchrelay:// URL scheme.
+# Remove LSUIElement from Info.plist when embedding Live Activities so macOS `chronod` caches
+# the WidgetKit extension cleanly (NotchRelayApp still runs as `.accessory` in code with no Dock icon).
 HOST_PLIST="$APP_DIR/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Delete :LSUIElement" "$HOST_PLIST" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion 300" "$HOST_PLIST" 2>/dev/null || \
   /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string 300" "$HOST_PLIST"
 /usr/libexec/PlistBuddy -c "Delete :NSSupportsLiveActivities" "$HOST_PLIST" 2>/dev/null || true
