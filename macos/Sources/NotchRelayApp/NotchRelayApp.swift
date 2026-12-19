@@ -29,6 +29,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         notchController.attach(bridge: bridge)
         setupMenuBar()
         observeStatusChanges()
+        syncNativeDynamicIsland()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        NativeDynamicIslandBridge.shared.end()
+    }
+
+    /// Invoked when the user clicks the expanded macOS 27.3 native Dynamic Island (`notchrelay://open`).
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard urls.contains(where: { $0.scheme == "notchrelay" }) else { return }
+        if notchController.layoutMode == .dynamicIsland {
+            notchController.setLayoutMode(.horizontal)
+        } else {
+            notchController.setVisible(true)
+        }
     }
 
     private func setupMenuBar() {
@@ -49,7 +64,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         // Layout Mode Switcher
-        let islandItem = NSMenuItem(title: "Dynamic Island (Water Drop)", action: #selector(selectDynamicIslandAction), keyEquivalent: "1")
+        let islandTitle = NativeDynamicIslandBridge.shared.isSupported
+            ? "Dynamic Island (Native macOS)"
+            : "Dynamic Island (Water Drop)"
+        let islandItem = NSMenuItem(title: islandTitle, action: #selector(selectDynamicIslandAction), keyEquivalent: "1")
         islandItem.target = self
         menu.addItem(islandItem)
         layoutMenuItems[.dynamicIsland] = islandItem
@@ -120,6 +138,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .receive(on: RunLoop.main)
             .sink { [weak self] report in
                 self?.updateStatusItem(report)
+                self?.syncNativeDynamicIsland()
+            }
+            .store(in: &cancellables)
+
+        bridge.$windowDuration
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.syncNativeDynamicIsland()
+            }
+            .store(in: &cancellables)
+
+        bridge.$demoMode
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.syncNativeDynamicIsland()
+            }
+            .store(in: &cancellables)
+
+        notchController.$layoutMode
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.syncNativeDynamicIsland()
             }
             .store(in: &cancellables)
 
@@ -128,8 +168,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .sink { [weak self] _ in
                 guard let self else { return }
                 self.updateStatusItem(self.bridge.report)
+                self.syncNativeDynamicIsland()
             }
             .store(in: &cancellables)
+    }
+
+    private func syncNativeDynamicIsland() {
+        guard NativeDynamicIslandBridge.shared.isSupported else { return }
+        if notchController.layoutMode == .dynamicIsland && !notchController.isTuckedInMenuBar {
+            NativeDynamicIslandBridge.shared.sync(
+                report: bridge.report,
+                windowDuration: bridge.windowDuration,
+                demoMode: bridge.demoMode
+            )
+        } else {
+            NativeDynamicIslandBridge.shared.end()
+        }
     }
 
     /// When tucked, the status item shows a compact quota summary for every available
@@ -165,7 +219,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else if notchController.isTuckedInMenuBar {
             notchController.untuckAndExpand()
         } else if notchController.layoutMode == .dynamicIsland {
-            notchController.toggleExpanded()
+            if notchController.usesNativeDynamicIsland {
+                notchController.setLayoutMode(.horizontal)
+            } else {
+                notchController.toggleExpanded()
+            }
         } else {
             notchController.setVisible(!notchController.isVisible)
         }

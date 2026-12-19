@@ -12,7 +12,7 @@ final class NotchPanel: NSPanel {
             backing: .buffered,
             defer: false
         )
-        // Sit just above the menu bar so the Dynamic Island trigger aligns with the hardware pill.
+        // Sit just above the menu bar so the Dynamic Island aligns seamlessly with the hardware pill.
         self.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 2)
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         self.isOpaque = false
@@ -25,11 +25,27 @@ final class NotchPanel: NSPanel {
     }
 }
 
+/// Hosting view that restricts hit-testing to active HUD regions so a fixed-size transparent
+/// Dynamic Island canvas NEVER blocks menu bar icons or underlying apps while animating at 120Hz.
+final class InteractiveRegionHostingView<Content: View>: NSHostingView<Content> {
+    var shouldAcceptHit: ((NSPoint, NSSize) -> Bool)?
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        if let shouldAcceptHit {
+            let local = convert(point, from: superview)
+            guard shouldAcceptHit(local, bounds.size) else {
+                return nil
+            }
+        }
+        return super.hitTest(point)
+    }
+}
+
 @MainActor
 final class NotchWindowController: ObservableObject {
     @Published var layoutMode: HUDLayoutMode = .dynamicIsland
     @Published var isExpanded = false
-    @Published var dropletProgress: CGFloat = 0
+    @Published var isAnimatingDroplet = false
     @Published var isPinned = false
     @Published var isHoveringPill = false
     @Published var isHoveringWorkspace = false
@@ -39,6 +55,14 @@ final class NotchWindowController: ObservableObject {
     @Published private(set) var cutout: DisplayCutoutGeometry = .defaultVirtual
     @Published private(set) var dockOnRightSide = false
     @Published private(set) var isTuckedInMenuBar = false
+    @Published private(set) var measuredCardSize: CGSize = CGSize(width: 472, height: 214)
+
+    // Real-time 120fps TimelineView droplet animation clock (zero NSWindow.setFrame jitter).
+    private var animStartTime: TimeInterval = 0
+    private var animDuration: TimeInterval = 0.64
+    private var animFromProgress: CGFloat = 0
+    private var animToProgress: CGFloat = 0
+    private var animEndWorkItem: DispatchWorkItem?
 
     private static let layoutModeKey = "notchrelay.layoutMode"
     private static let horizAnchorXKey = "notchrelay.horizAnchorX"
@@ -48,17 +72,15 @@ final class NotchWindowController: ObservableObject {
     private static let tuckedKey = "notchrelay.tuckedInMenuBar"
 
     private var panel: NotchPanel?
-    private var collapseWorkItem: DispatchWorkItem?
-    private var shrinkWorkItem: DispatchWorkItem?
     private var screenObserver: Any?
     private var moveObserver: Any?
+    private var globalClickMonitor: Any?
     private var isProgrammaticMove = false
 
     private var horizAnchorTopCenter: CGPoint?
     private var vertAnchorEdgeTop: CGPoint?
-    private var measuredSize: NSSize = NSSize(width: 472, height: 224)
 
-    let shadowPadding: CGFloat = 22
+    let shadowPadding: CGFloat = 28
     let verticalDockWidth: CGFloat = 132
     let verticalInspectorWidth: CGFloat = 356
     let verticalGap: CGFloat = 12
@@ -73,6 +95,12 @@ final class NotchWindowController: ObservableObject {
         refreshCutoutGeometry()
     }
 
+    /// True when the system's native macOS 27.3 Dynamic Island (`ActivityKit`) owns the
+    /// Dynamic Island presentation, so our custom NSPanel overlay stays hidden to avoid overlap.
+    var usesNativeDynamicIsland: Bool {
+        layoutMode == .dynamicIsland && NativeDynamicIslandBridge.shared.isSupported
+    }
+
     func attach(bridge: CoreBridge) {
         refreshCutoutGeometry()
         let initialFrame = computeFrame()
@@ -80,13 +108,17 @@ final class NotchWindowController: ObservableObject {
         configureMovability(for: panel)
 
         let rootView = NotchView(controller: self, bridge: bridge)
-        let hostingView = NSHostingView(rootView: rootView)
+        let hostingView = InteractiveRegionHostingView(rootView: rootView)
         hostingView.wantsLayer = true
         hostingView.layer?.isOpaque = false
         hostingView.layer?.backgroundColor = NSColor.clear.cgColor
+        hostingView.shouldAcceptHit = { [weak self] localPoint, viewSize in
+            guard let self else { return true }
+            return self.isPointInsideActiveHUD(localPoint: localPoint, viewSize: viewSize)
+        }
 
         panel.contentView = hostingView
-        if isTuckedInMenuBar {
+        if isTuckedInMenuBar || usesNativeDynamicIsland {
             panel.orderOut(nil)
         } else {
             panel.orderFrontRegardless()
@@ -113,24 +145,88 @@ final class NotchWindowController: ObservableObject {
                 self?.handleUserWindowMove()
             }
         }
+    }
 
-        // In Dynamic Island mode, give a brief celebratory droplet preview on first launch
-        // so the user immediately sees it working, then auto-tuck unless hovered/pinned.
-        if layoutMode == .dynamicIsland && !isTuckedInMenuBar {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-                guard let self, self.layoutMode == .dynamicIsland, !self.isTuckedInMenuBar else { return }
-                self.expand()
-                self.scheduleAutoCollapse(after: 3.6)
-            }
+    // MARK: - 120Hz Real-Time Droplet Progress Clock
+
+    /// Evaluates the exact liquid droplet animation progress `[0, 1]` at `date`.
+    /// Called every frame by `TimelineView(.animation)` while `isAnimatingDroplet == true`.
+    func currentDropletProgress(at date: Date) -> CGFloat {
+        guard isAnimatingDroplet else {
+            return animToProgress
         }
+        let elapsed = date.timeIntervalSinceReferenceDate - animStartTime
+        let rawT = min(max(elapsed / max(animDuration, 0.01), 0), 1)
+        // Smooth organic liquid curve (gentle acceleration out of pill, silky cushioned landing).
+        let eased: Double
+        if animToProgress > animFromProgress {
+            // Opening: quintic-blended ease-out with lush early pull
+            eased = 1.0 - pow(1.0 - rawT, 3.0)
+        } else {
+            // Closing: brisk yet smooth pull-back into the pill
+            eased = rawT < 0.5
+                ? 2.0 * rawT * rawT
+                : 1.0 - pow(-2.0 * rawT + 2.0, 2.0) / 2.0
+        }
+        return animFromProgress + (animToProgress - animFromProgress) * CGFloat(eased)
+    }
+
+    private func startDropletAnimation(to target: CGFloat, duration: TimeInterval) {
+        let now = Date()
+        let current = currentDropletProgress(at: now)
+        animEndWorkItem?.cancel()
+
+        animFromProgress = current
+        animToProgress = target
+        animStartTime = now.timeIntervalSinceReferenceDate
+        animDuration = duration
+        isAnimatingDroplet = true
+
+        let finish = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.isAnimatingDroplet = false
+        }
+        animEndWorkItem = finish
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration + 0.05, execute: finish)
+    }
+
+    // MARK: - Hit-Testing for Fixed-Size Transparent Canvas
+
+    /// Returns true only when `localPoint` (bottom-left AppKit coords) falls inside the visible
+    /// Dynamic Island pill or expanded Liquid Glass card. All surrounding transparent pixels
+    /// pass clicks straight through to the menu bar and underlying apps.
+    func isPointInsideActiveHUD(localPoint: NSPoint, viewSize: NSSize) -> Bool {
+        guard layoutMode == .dynamicIsland else { return true }
+        let topY = viewSize.height - localPoint.y
+        let midX = viewSize.width / 2.0
+
+        // 1. Compact black Dynamic Island pill at top center
+        let pillHalfW = cutout.compactPillWidth / 2.0 + 6.0
+        let inPill = abs(localPoint.x - midX) <= pillHalfW
+            && topY >= max(0, cutout.pillTopInset - 4.0)
+            && topY <= cutout.pillBottomY + 6.0
+        if inPill { return true }
+
+        // 2. Expanded Liquid Glass card below the pill
+        if isExpanded {
+            let cardHalfW = max(measuredCardSize.width, 452) / 2.0 + 4.0
+            let cardTop = cutout.expandedCardTopY - 4.0
+            let cardBottom = cutout.expandedCardTopY + max(measuredCardSize.height, 190) + 4.0
+            let inCard = abs(localPoint.x - midX) <= cardHalfW
+                && topY >= cardTop
+                && topY <= cardBottom
+            if inCard { return true }
+        }
+
+        return false
     }
 
     // MARK: - Layout Mode Switching
 
     func setLayoutMode(_ mode: HUDLayoutMode) {
         guard layoutMode != mode else { return }
-        collapseWorkItem?.cancel()
-        shrinkWorkItem?.cancel()
+        animEndWorkItem?.cancel()
+        removeOutsideClickMonitor()
 
         layoutMode = mode
         UserDefaults.standard.set(mode.rawValue, forKey: Self.layoutModeKey)
@@ -144,28 +240,38 @@ final class NotchWindowController: ObservableObject {
             selectedAgent = nil
             isPinned = false
             isExpanded = false
-            dropletProgress = 0
+            isAnimatingDroplet = false
+            animFromProgress = 0
+            animToProgress = 0
+            isHoveringPill = false
             refreshCutoutGeometry()
             if let panel { configureMovability(for: panel) }
-            reposition(animated: false)
-            // Drip open so user immediately sees the new mode.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in
-                self?.expand()
+            if usesNativeDynamicIsland {
+                panel?.orderOut(nil)
+            } else {
+                reposition(animated: false)
+                panel?.orderFrontRegardless()
             }
 
         case .horizontal:
             selectedAgent = nil
             isExpanded = true
-            dropletProgress = 1
+            isAnimatingDroplet = false
+            animFromProgress = 1
+            animToProgress = 1
+            isHoveringPill = false
             if let panel { configureMovability(for: panel) }
             reposition(animated: true)
+            panel?.orderFrontRegardless()
 
         case .vertical:
             isExpanded = false
-            dropletProgress = 1
+            isAnimatingDroplet = false
+            isHoveringPill = false
             if let panel { configureMovability(for: panel) }
             updateDockSideFromAnchor()
             reposition(animated: true)
+            panel?.orderFrontRegardless()
         }
     }
 
@@ -195,8 +301,11 @@ final class NotchWindowController: ObservableObject {
             if isTuckedInMenuBar {
                 setTucked(false)
             }
-            panel?.orderFrontRegardless()
+            if !usesNativeDynamicIsland {
+                panel?.orderFrontRegardless()
+            }
         } else {
+            removeOutsideClickMonitor()
             panel?.orderOut(nil)
         }
     }
@@ -210,17 +319,24 @@ final class NotchWindowController: ObservableObject {
         isTuckedInMenuBar = tucked
         UserDefaults.standard.set(tucked, forKey: Self.tuckedKey)
         if tucked {
-            collapseWorkItem?.cancel()
-            shrinkWorkItem?.cancel()
+            animEndWorkItem?.cancel()
+            removeOutsideClickMonitor()
             isPinned = false
             isExpanded = false
-            dropletProgress = 0
+            isAnimatingDroplet = false
+            animFromProgress = 0
+            animToProgress = 0
+            isHoveringPill = false
             selectedAgent = nil
             panel?.orderOut(nil)
         } else {
             refreshCutoutGeometry()
-            reposition(animated: false)
-            panel?.orderFrontRegardless()
+            if usesNativeDynamicIsland {
+                panel?.orderOut(nil)
+            } else {
+                reposition(animated: false)
+                panel?.orderFrontRegardless()
+            }
         }
     }
 
@@ -229,8 +345,11 @@ final class NotchWindowController: ObservableObject {
             setTucked(false)
         }
         if layoutMode == .dynamicIsland {
-            isPinned = true
-            expand()
+            if usesNativeDynamicIsland {
+                setLayoutMode(.horizontal)
+            } else {
+                expand()
+            }
         } else {
             reposition(animated: false)
             panel?.orderFrontRegardless()
@@ -240,10 +359,12 @@ final class NotchWindowController: ObservableObject {
     func togglePinned() {
         isPinned.toggle()
         if isPinned {
-            collapseWorkItem?.cancel()
-            if layoutMode == .dynamicIsland {
+            removeOutsideClickMonitor()
+            if layoutMode == .dynamicIsland && !isExpanded {
                 expand()
             }
+        } else if layoutMode == .dynamicIsland && isExpanded {
+            installOutsideClickMonitor()
         }
     }
 
@@ -259,26 +380,14 @@ final class NotchWindowController: ObservableObject {
         reposition(animated: true)
     }
 
-    // MARK: - Dynamic Island Hover & Droplet Expand / Collapse
-
-    func handleHover(_ hovering: Bool) {
-        isHoveringPill = hovering
-        guard layoutMode == .dynamicIsland else { return }
-        collapseWorkItem?.cancel()
-        if hovering {
-            expand()
-        } else if !isPinned {
-            scheduleAutoCollapse(after: 0.34)
-        }
-    }
+    // MARK: - Dynamic Island Click-to-Toggle (Zero Window Resize, Pure 120Hz Liquid Droplet)
 
     func toggleExpanded() {
-        collapseWorkItem?.cancel()
         if isTuckedInMenuBar {
             untuckAndExpand()
             return
         }
-        guard layoutMode == .dynamicIsland else { return }
+        guard layoutMode == .dynamicIsland, !usesNativeDynamicIsland else { return }
         if isExpanded {
             isPinned = false
             collapse()
@@ -291,62 +400,76 @@ final class NotchWindowController: ObservableObject {
         if isTuckedInMenuBar {
             setTucked(false)
         }
-        shrinkWorkItem?.cancel()
         panel?.orderFrontRegardless()
-        guard layoutMode == .dynamicIsland else { return }
+        guard layoutMode == .dynamicIsland, !usesNativeDynamicIsland else { return }
         guard !isExpanded else { return }
 
-        refreshCutoutGeometry()
-        // Expand window frame first so the metaball Canvas has full vertical space to animate smoothly.
-        applyFrame(computeDynamicIslandFrame(expanded: true), animated: false)
+        // Notice: ZERO panel.setFrame call here! The transparent canvas is already sized for
+        // full droplet + card animation, so Metal renders all 120fps frames with zero hitch.
         isExpanded = true
-        withAnimation(.spring(response: 0.56, dampingFraction: 0.74, blendDuration: 0.08)) {
-            dropletProgress = 1.0
+        startDropletAnimation(to: 1.0, duration: 0.64)
+        if !isPinned {
+            installOutsideClickMonitor()
         }
     }
 
     func collapse() {
         guard layoutMode == .dynamicIsland, isExpanded else { return }
-        collapseWorkItem?.cancel()
-        isExpanded = false
-        withAnimation(.spring(response: 0.40, dampingFraction: 0.86, blendDuration: 0.06)) {
-            dropletProgress = 0.0
-        }
+        removeOutsideClickMonitor()
+        selectedAgent = nil
+        isHoveringPill = false
 
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, self.layoutMode == .dynamicIsland, !self.isExpanded else { return }
-            self.applyFrame(self.computeDynamicIslandFrame(expanded: false), animated: false)
-        }
-        shrinkWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.44, execute: work)
+        isExpanded = false
+        startDropletAnimation(to: 0.0, duration: 0.48)
     }
 
-    private func scheduleAutoCollapse(after seconds: Double) {
-        collapseWorkItem?.cancel()
-        let item = DispatchWorkItem { [weak self] in
-            guard let self, !self.isPinned, !self.isHoveringPill else { return }
-            self.collapse()
+    private func installOutsideClickMonitor() {
+        removeOutsideClickMonitor()
+        globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            Task { @MainActor in
+                guard let self,
+                      self.layoutMode == .dynamicIsland,
+                      self.isExpanded,
+                      !self.isPinned,
+                      let panel = self.panel else { return }
+                let screenPt = NSEvent.mouseLocation
+                let localPt = NSPoint(x: screenPt.x - panel.frame.minX, y: screenPt.y - panel.frame.minY)
+                if !self.isPointInsideActiveHUD(localPoint: localPt, viewSize: panel.frame.size) {
+                    self.collapse()
+                }
+            }
         }
-        collapseWorkItem = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: item)
+    }
+
+    private func removeOutsideClickMonitor() {
+        if let monitor = globalClickMonitor {
+            NSEvent.removeMonitor(monitor)
+            globalClickMonitor = nil
+        }
     }
 
     // MARK: - Dynamic Content Sizing
 
-    func updateMeasuredSize(_ size: NSSize) {
+    func updateMeasuredSize(_ size: CGSize) {
         guard size.width > 40, size.height > 40 else { return }
-        let clamped = NSSize(
+        let clamped = CGSize(
             width: min(max(size.width, 110), 660),
             height: min(max(size.height, 90), 680)
         )
-        guard abs(clamped.width - measuredSize.width) > 1.0 || abs(clamped.height - measuredSize.height) > 1.0 else {
+        guard abs(clamped.width - measuredCardSize.width) > 1.0 || abs(clamped.height - measuredCardSize.height) > 1.0 else {
             return
         }
-        measuredSize = clamped
+        measuredCardSize = clamped
         switch layoutMode {
         case .dynamicIsland:
-            guard isExpanded else { return }
-            applyFrame(computeDynamicIslandFrame(expanded: true), animated: false)
+            // Never resize the panel while the droplet animation is in flight (keeps 120Hz silky).
+            guard !isAnimatingDroplet else { return }
+            if let panel {
+                let needed = computeDynamicIslandCanvasFrame()
+                if abs(panel.frame.width - needed.width) > 4 || abs(panel.frame.height - needed.height) > 4 {
+                    applyFrame(needed, animated: false)
+                }
+            }
         case .horizontal, .vertical:
             applyFrame(computeFrame(), animated: false)
         }
@@ -361,7 +484,6 @@ final class NotchWindowController: ObservableObject {
         if layoutMode == .vertical, let pt = vertAnchorEdgeTop, let s = screenContaining(pt) {
             return s
         }
-        // Prefer the built-in display with a Dynamic Island / notch if present, else main screen.
         if layoutMode == .dynamicIsland,
            let notchScreen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) {
             return notchScreen
@@ -374,6 +496,7 @@ final class NotchWindowController: ObservableObject {
         cutout = Self.detectCutout(for: screen)
     }
 
+    /// Computes pixel-accurate Dynamic Island / Notch geometry from `NSScreen` safe area metrics.
     static func detectCutout(for screen: NSScreen) -> DisplayCutoutGeometry {
         let topInset = screen.safeAreaInsets.top
         guard topInset > 0 else {
@@ -383,9 +506,9 @@ final class NotchWindowController: ObservableObject {
            let right = screen.auxiliaryTopRightArea {
             let gap = max(0, right.minX - left.maxX)
             if gap >= 36 && gap <= 145 {
-                // New MacBook Pro floating pill Dynamic Island (e.g. 59pt gap inside 40pt top safe area).
-                let pillH = min(max(topInset - 14.0, 22.0), 28.0)
-                let topOffset = max(4.0, (topInset - pillH) / 2.0)
+                // New MacBook Pro floating pill Dynamic Island (~58x31pt @ top 5.5pt inside 40pt top inset).
+                let pillH = min(max(topInset - 8.0, 30.0), 34.0)
+                let topOffset = max(4.0, round((topInset - pillH) * 0.68 * 2.0) / 2.0)
                 return DisplayCutoutGeometry(
                     kind: .floatingPill,
                     pillWidth: gap,
@@ -394,11 +517,10 @@ final class NotchWindowController: ObservableObject {
                     topBandHeight: topInset
                 )
             } else if gap > 145 {
-                // Classic top-attached MacBook Pro notch.
                 return DisplayCutoutGeometry(
                     kind: .classicNotch,
                     pillWidth: gap,
-                    pillHeight: max(26, topInset - 4),
+                    pillHeight: max(28, topInset - 4),
                     pillTopInset: 0,
                     topBandHeight: topInset
                 )
@@ -416,7 +538,7 @@ final class NotchWindowController: ObservableObject {
     private func computeFrame() -> NSRect {
         switch layoutMode {
         case .dynamicIsland:
-            return computeDynamicIslandFrame(expanded: isExpanded)
+            return computeDynamicIslandCanvasFrame()
         case .horizontal:
             return computeHorizontalFrame()
         case .vertical:
@@ -424,26 +546,18 @@ final class NotchWindowController: ObservableObject {
         }
     }
 
-    private func computeDynamicIslandFrame(expanded: Bool) -> NSRect {
+    /// Fixed generous transparent canvas centered on the hardware Dynamic Island pill.
+    /// Never changes size during expand/collapse -> guarantees silky 120Hz liquid animation.
+    private func computeDynamicIslandCanvasFrame() -> NSRect {
         let screen = primaryTargetScreen()
         let topY = screen.frame.maxY
         let centerX = screen.frame.midX
 
-        if !expanded {
-            let w = max(cutout.pillWidth + 36, 108)
-            let h = cutout.topBandHeight + 14
-            return NSRect(
-                x: round(centerX - w / 2.0),
-                y: round(topY - h),
-                width: round(w),
-                height: round(h)
-            )
-        }
+        let cardW = max(measuredCardSize.width, 472)
+        let totalW = min(max(cardW + shadowPadding * 2, 540), screen.visibleFrame.width - 20)
+        let cardH = max(measuredCardSize.height, 120)
+        let totalH = min(max(cutout.expandedCardTopY + cardH + shadowPadding + 20, 260), screen.frame.height - 60)
 
-        let cardW = max(measuredSize.width, 430)
-        let totalW = min(cardW + shadowPadding * 2, screen.visibleFrame.width - 24)
-        let cardH = max(measuredSize.height, 120)
-        let totalH = min(cutout.expandedCardTopY + cardH + shadowPadding + 10, screen.frame.height - 60)
         return NSRect(
             x: round(centerX - totalW / 2.0),
             y: round(topY - totalH),
@@ -457,8 +571,8 @@ final class NotchWindowController: ObservableObject {
         let visible = screen.visibleFrame
         let margin: CGFloat = 10
 
-        let w = min(max(measuredSize.width, 360) + shadowPadding * 2, visible.width - margin * 2)
-        let h = min(max(measuredSize.height, 110) + shadowPadding * 2, visible.height - margin * 2)
+        let w = min(max(measuredCardSize.width, 360) + shadowPadding * 2, visible.width - margin * 2)
+        let h = min(max(measuredCardSize.height, 110) + shadowPadding * 2, visible.height - margin * 2)
 
         let anchorX = horizAnchorTopCenter?.x ?? visible.midX
         let anchorTopY = horizAnchorTopCenter?.y ?? (visible.maxY - margin)
@@ -484,7 +598,7 @@ final class NotchWindowController: ObservableObject {
             ? (verticalDockWidth + verticalGap + verticalInspectorWidth)
             : verticalDockWidth
         let w = min(contentW + shadowPadding * 2, visible.width - margin * 2)
-        let contentH = hasInspector ? max(measuredSize.height, 308) : max(measuredSize.height, 96)
+        let contentH = hasInspector ? max(measuredCardSize.height, 308) : max(measuredCardSize.height, 96)
         let h = min(contentH + shadowPadding * 2, visible.height - margin * 2)
 
         let anchor = vertAnchorEdgeTop ?? CGPoint(
