@@ -59,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        bridge.cancelLogin(silent: true)
         NativeDynamicIslandBridge.shared.end()
     }
 

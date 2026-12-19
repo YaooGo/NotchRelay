@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Foundation
 import SwiftUI
 
@@ -10,6 +11,8 @@ final class CoreBridge: ObservableObject {
     @Published var providers: [ProviderStatus] = []
     @Published var isRefreshing = false
     @Published var isProbingProviders = false
+    @Published var activeLoginAgent: AgentKind?
+    @Published var loginAuthURL: URL?
     @Published var lastError: String?
     @Published var toastMessage: String?
     @Published var demoMode: Bool = ProcessInfo.processInfo.environment["NOTCHRELAY_DEMO"] == "1" {
@@ -44,6 +47,8 @@ final class CoreBridge: ObservableObject {
     private var pollTimer: Timer?
     private var toastDismissTask: Task<Void, Never>?
     private var pendingRefresh = false
+    private var loginProcess: Process?
+    private var loginTask: Task<Void, Never>?
 
     init() {
         startPolling()
@@ -128,22 +133,228 @@ final class CoreBridge: ObservableObject {
     }
 
     func launchLogin(for provider: ProviderStatus) {
-        let cmd = (provider.loginCommand?.isEmpty == false ? provider.loginCommand! : "\(provider.agent.rawValue) login")
-        let escaped = cmd.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-        let script = """
-        tell application "Terminal"
-            activate
-            do script "\(escaped)"
-        end tell
-        """
-        Task.detached(priority: .userInitiated) {
-            let proc = Process()
-            proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-            proc.arguments = ["-e", script]
-            try? proc.run()
-            proc.waitUntilExit()
+        cancelLogin(silent: true)
+
+        guard let binary = (provider.binaryPath?.isEmpty == false ? provider.binaryPath : nil)
+            ?? Self.resolveProviderBinary(provider.agent) else {
+            showToast("\(provider.displayName) CLI not found — install it first")
+            return
         }
-        showToast("Opened Terminal for \(provider.displayName) login — click Re-scan after signing in")
+
+        let args: [String]
+        switch provider.agent {
+        case .agy:
+            args = ["login"]
+        case .codex:
+            args = ["login"]
+        case .claude:
+            args = ["auth", "login", "--claudeai"]
+        }
+
+        activeLoginAgent = provider.agent
+        loginAuthURL = nil
+        showToast("Opening browser for \(provider.displayName) sign-in…")
+
+        let agent = provider.agent
+        let displayName = provider.displayName
+
+        loginTask = Task { [weak self] in
+            guard let self else { return }
+            let exitCode = await Self.runInteractiveLoginInBackground(
+                executable: binary,
+                arguments: args,
+                onProcessStarted: { [weak self] proc in
+                    Task { @MainActor [weak self] in
+                        self?.loginProcess = proc
+                    }
+                },
+                onURLDetected: { [weak self] url in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.activeLoginAgent == agent else { return }
+                        if self.loginAuthURL == nil {
+                            self.loginAuthURL = url
+                        }
+                    }
+                }
+            )
+
+            guard !Task.isCancelled else { return }
+            if self.activeLoginAgent == agent {
+                self.activeLoginAgent = nil
+                self.loginAuthURL = nil
+                self.loginProcess = nil
+            }
+
+            if exitCode == 0 {
+                self.showToast("Signed in to \(displayName) — syncing live quota…")
+                await self.refreshProviders(forceRefresh: true)
+                await self.refresh(forceRefresh: true)
+            } else {
+                await self.refreshProviders(forceRefresh: true)
+                let nowAuth = self.providers.first(where: { $0.agent == agent })?.authenticated ?? false
+                if nowAuth {
+                    self.showToast("Connected \(displayName)!")
+                } else {
+                    self.showToast("\(displayName) sign-in did not complete")
+                }
+            }
+        }
+    }
+
+    func cancelLogin(silent: Bool = false) {
+        let wasAgent = activeLoginAgent
+        loginTask?.cancel()
+        loginTask = nil
+        if let proc = loginProcess, proc.isRunning {
+            proc.terminate()
+        }
+        loginProcess = nil
+        activeLoginAgent = nil
+        loginAuthURL = nil
+        if !silent, let wasAgent {
+            showToast("Cancelled \(wasAgent.displayName) sign-in")
+        }
+    }
+
+    func openCapturedLoginURL() {
+        guard let url = loginAuthURL else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    private nonisolated static func resolveProviderBinary(_ kind: AgentKind) -> String? {
+        let name = kind.rawValue
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser.path
+        let candidates = [
+            "\(home)/.local/bin/\(name)",
+            "/opt/homebrew/bin/\(name)",
+            "/usr/local/bin/\(name)",
+            "\(home)/.npm-global/bin/\(name)",
+            "\(home)/go/bin/\(name)",
+        ]
+        for path in candidates where fm.isExecutableFile(atPath: path) {
+            return path
+        }
+        return nil
+    }
+
+    /// Runs an official OAuth login CLI silently inside a background POSIX PTY so the CLI
+    /// launches the user's default browser cleanly without ever opening a Terminal window.
+    private nonisolated static func runInteractiveLoginInBackground(
+        executable: String,
+        arguments: [String],
+        onProcessStarted: @escaping @Sendable (Process) -> Void,
+        onURLDetected: @escaping @Sendable (URL) -> Void
+    ) async -> Int32 {
+        await Task.detached(priority: .userInitiated) {
+            var masterFD: Int32 = -1
+            var slaveFD: Int32 = -1
+            let hasPTY = (Darwin.openpty(&masterFD, &slaveFD, nil, nil, nil) == 0)
+
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: executable)
+            process.arguments = arguments
+
+            let home = FileManager.default.homeDirectoryForCurrentUser.path
+            var env = ProcessInfo.processInfo.environment
+            let extraPaths = "\(home)/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+            if let existing = env["PATH"], !existing.isEmpty {
+                env["PATH"] = "\(extraPaths):\(existing)"
+            } else {
+                env["PATH"] = extraPaths
+            }
+            env["TERM"] = "xterm-256color"
+            process.environment = env
+
+            var masterHandle: FileHandle?
+            var slaveHandle: FileHandle?
+            var pipeOut: Pipe?
+
+            if hasPTY {
+                masterHandle = FileHandle(fileDescriptor: masterFD, closeOnDealloc: true)
+                slaveHandle = FileHandle(fileDescriptor: slaveFD, closeOnDealloc: true)
+                process.standardInput = slaveHandle
+                process.standardOutput = slaveHandle
+                process.standardError = slaveHandle
+            } else {
+                let pipe = Pipe()
+                pipeOut = pipe
+                process.standardInput = FileHandle.nullDevice
+                process.standardOutput = pipe
+                process.standardError = pipe
+            }
+
+            do {
+                try process.run()
+            } catch {
+                return Int32(-1)
+            }
+            onProcessStarted(process)
+
+            // Close parent's copy of slave FD so master reads EOF cleanly when child exits.
+            if let sh = slaveHandle {
+                try? sh.close()
+            }
+
+            let readHandle = masterHandle ?? pipeOut?.fileHandleForReading
+            if let readHandle {
+                DispatchQueue.global(qos: .utility).async {
+                    var buffer = ""
+                    while true {
+                        let data = readHandle.availableData
+                        if data.isEmpty { break }
+                        if let chunk = String(data: data, encoding: .utf8) {
+                            buffer.append(chunk)
+                            if buffer.count > 16_384 {
+                                buffer = String(buffer.suffix(8_192))
+                            }
+                            if let url = Self.extractAuthURL(from: buffer) {
+                                onURLDetected(url)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3-minute safety timeout so abandoned browser sign-ins never leak a background process.
+            let timeoutItem = DispatchWorkItem { [weak process] in
+                if let p = process, p.isRunning {
+                    p.terminate()
+                }
+            }
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 180, execute: timeoutItem)
+
+            process.waitUntilExit()
+            timeoutItem.cancel()
+            if let mh = masterHandle {
+                try? mh.close()
+            }
+            return process.terminationStatus
+        }.value
+    }
+
+    private nonisolated static func extractAuthURL(from raw: String) -> URL? {
+        // Strip ANSI escape sequences before matching https:// URLs.
+        let cleaned = raw.replacingOccurrences(
+            of: #"\u{001B}\[[0-9;?]*[ -/]*[@-~]"#,
+            with: "",
+            options: .regularExpression
+        )
+        guard let regex = try? NSRegularExpression(pattern: #"https://[^\s"'<>)\]]+"#) else {
+            return nil
+        }
+        let range = NSRange(cleaned.startIndex..<cleaned.endIndex, in: cleaned)
+        for match in regex.matches(in: cleaned, range: range) {
+            if let swiftRange = Range(match.range, in: cleaned) {
+                let candidate = String(cleaned[swiftRange]).trimmingCharacters(in: CharacterSet(charactersIn: ".,;:"))
+                if let url = URL(string: candidate),
+                   let host = url.host?.lowercased(),
+                   !host.contains("docs") {
+                    return url
+                }
+            }
+        }
+        return nil
     }
 
     func copyInstallCommand(for provider: ProviderStatus) {
