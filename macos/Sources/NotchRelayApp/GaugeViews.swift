@@ -161,10 +161,10 @@ struct HorizontalGaugeTile: View {
                 (isSelected || isHovered)
                     ? ThemePalette.selectedRowFill(colorScheme)
                     : Color.clear,
-                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .strokeBorder(
                         isSelected ? ThemePalette.chipBorder(colorScheme) : Color.clear,
                         lineWidth: 0.8
@@ -219,10 +219,10 @@ struct VerticalDockRow: View {
                 (isSelected || isHovered)
                     ? ThemePalette.selectedRowFill(colorScheme)
                     : Color.clear,
-                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                in: RoundedRectangle(cornerRadius: 21, style: .continuous)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: 21, style: .continuous)
                     .strokeBorder(
                         isSelected ? ThemePalette.chipBorder(colorScheme) : Color.clear,
                         lineWidth: 0.8
@@ -400,15 +400,15 @@ struct AgentDetailInspectorCard: View {
             // Compact Quick Handoff
             HandoffActionsView(bridge: bridge, compact: true)
         }
-        .padding(.vertical, 13)
-        .padding(.horizontal, 15)
+        .padding(.vertical, 16)
+        .padding(.horizontal, 18)
         .background {
             ZStack {
-                LiquidGlassSurface(cornerRadius: 24)
+                LiquidGlassSurface(cornerRadius: 34)
                 WindowDragArea()
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
     }
 
     private func metricRow(label: String, percent: Double, rightMeta: String, accent: Color) -> some View {
