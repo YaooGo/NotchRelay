@@ -97,7 +97,12 @@ enum ThemePalette {
             : Color(red: 0.05, green: 0.18, blue: 0.28).opacity(0.10)
     }
 
-    static func ringColors(for agent: AgentKind, isWarning: Bool, isSecondaryWindow: Bool = false) -> [Color] {
+    static func ringColors(
+        for agent: AgentKind,
+        isWarning: Bool,
+        isSecondaryWindow: Bool = false,
+        scheme: ColorScheme = .dark
+    ) -> [Color] {
         if isWarning {
             return [hotPink, pinkHighlight]
         }
@@ -108,7 +113,10 @@ enum ThemePalette {
         case .agy:
             return [skyBlue, skyHighlight]
         case .codex:
-            return [Color(red: 0.07, green: 0.66, blue: 0.86), Color(red: 0.66, green: 0.92, blue: 1.0)]
+            if scheme == .dark {
+                return [iceWhite, Color(red: 0.78, green: 0.92, blue: 1.0)]
+            }
+            return [Color(red: 0.14, green: 0.24, blue: 0.36), skyBlue]
         case .claude:
             return [hotPink, pinkHighlight]
         }

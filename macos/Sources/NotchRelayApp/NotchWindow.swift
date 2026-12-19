@@ -41,9 +41,16 @@ final class InteractiveRegionHostingView<Content: View>: NSHostingView<Content> 
     }
 }
 
+enum DropletTransition: Equatable {
+    case none
+    case droppingToHorizontal
+    case pullingToIsland
+}
+
 @MainActor
 final class NotchWindowController: ObservableObject {
     @Published var layoutMode: HUDLayoutMode = .dynamicIsland
+    @Published var dropletTransition: DropletTransition = .none
     @Published var isExpanded = false
     @Published var isAnimatingDroplet = false
     @Published var isPinned = false
@@ -171,9 +178,14 @@ final class NotchWindowController: ObservableObject {
         return animFromProgress + (animToProgress - animFromProgress) * CGFloat(eased)
     }
 
-    private func startDropletAnimation(to target: CGFloat, duration: TimeInterval) {
+    private func startDropletAnimation(
+        to target: CGFloat,
+        duration: TimeInterval,
+        from explicitStart: CGFloat? = nil,
+        onComplete: (() -> Void)? = nil
+    ) {
         let now = Date()
-        let current = currentDropletProgress(at: now)
+        let current = explicitStart ?? currentDropletProgress(at: now)
         animEndWorkItem?.cancel()
 
         animFromProgress = current
@@ -185,9 +197,19 @@ final class NotchWindowController: ObservableObject {
         let finish = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.isAnimatingDroplet = false
+            onComplete?()
         }
         animEndWorkItem = finish
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration + 0.05, execute: finish)
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration + 0.04, execute: finish)
+    }
+
+    /// Exact visual top Y (inside the Dynamic Island canvas) where the Horizontal Glass Bar sits,
+    /// ensuring a 0-pixel jump when the 120Hz liquid droplet transition completes.
+    var dropletCardEndTopY: CGFloat {
+        if dropletTransition != .none {
+            return cutout.topBandHeight + 10 + shadowPadding
+        }
+        return cutout.expandedCardTopY
     }
 
     // MARK: - Hit-Testing for Fixed-Size Transparent Canvas
@@ -196,6 +218,7 @@ final class NotchWindowController: ObservableObject {
     /// Dynamic Island pill or expanded Liquid Glass card. All surrounding transparent pixels
     /// pass clicks straight through to the menu bar and underlying apps.
     func isPointInsideActiveHUD(localPoint: NSPoint, viewSize: NSSize) -> Bool {
+        if dropletTransition != .none { return false }
         guard layoutMode == .dynamicIsland else { return true }
         let topY = viewSize.height - localPoint.y
         let midX = viewSize.width / 2.0
@@ -225,6 +248,7 @@ final class NotchWindowController: ObservableObject {
 
     func setLayoutMode(_ mode: HUDLayoutMode) {
         guard layoutMode != mode else { return }
+        let previousMode = layoutMode
         animEndWorkItem?.cancel()
         removeOutsideClickMonitor()
 
@@ -235,36 +259,82 @@ final class NotchWindowController: ObservableObject {
             setTucked(false)
         }
 
+        let nativeIslandAvailable = NativeDynamicIslandBridge.shared.isSupported
+
         switch mode {
         case .dynamicIsland:
             selectedAgent = nil
             isPinned = false
             isExpanded = false
-            isAnimatingDroplet = false
-            animFromProgress = 0
-            animToProgress = 0
             isHoveringPill = false
             refreshCutoutGeometry()
-            if let panel { configureMovability(for: panel) }
-            if usesNativeDynamicIsland {
-                panel?.orderOut(nil)
+
+            if previousMode == .horizontal && nativeIslandAvailable {
+                // Silky 120Hz liquid droplet pull-back from Horizontal Glass Bar up into Native Dynamic Island.
+                dropletTransition = .pullingToIsland
+                if let panel {
+                    panel.isMovableByWindowBackground = false
+                    applyFrame(computeDynamicIslandCanvasFrame(), animated: false)
+                    panel.orderFrontRegardless()
+                }
+                startDropletAnimation(to: 0.0, duration: 0.48, from: 1.0) { [weak self] in
+                    guard let self, self.layoutMode == .dynamicIsland else { return }
+                    self.dropletTransition = .none
+                    self.panel?.orderOut(nil)
+                }
             } else {
-                reposition(animated: false)
-                panel?.orderFrontRegardless()
+                dropletTransition = .none
+                isAnimatingDroplet = false
+                animFromProgress = 0
+                animToProgress = 0
+                if let panel { configureMovability(for: panel) }
+                if usesNativeDynamicIsland {
+                    panel?.orderOut(nil)
+                } else {
+                    reposition(animated: false)
+                    panel?.orderFrontRegardless()
+                }
             }
 
         case .horizontal:
             selectedAgent = nil
             isExpanded = true
-            isAnimatingDroplet = false
-            animFromProgress = 1
-            animToProgress = 1
             isHoveringPill = false
-            if let panel { configureMovability(for: panel) }
-            reposition(animated: true)
-            panel?.orderFrontRegardless()
+            refreshCutoutGeometry()
+
+            if previousMode == .dynamicIsland && nativeIslandAvailable {
+                // Drop straight out of the hardware Dynamic Island via 120Hz metaball liquid droplet.
+                horizAnchorTopCenter = nil
+                UserDefaults.standard.removeObject(forKey: Self.horizAnchorXKey)
+                UserDefaults.standard.removeObject(forKey: Self.horizAnchorYKey)
+
+                dropletTransition = .droppingToHorizontal
+                if let panel {
+                    panel.isMovableByWindowBackground = false
+                    applyFrame(computeDynamicIslandCanvasFrame(), animated: false)
+                    panel.orderFrontRegardless()
+                }
+                startDropletAnimation(to: 1.0, duration: 0.62, from: 0.0) { [weak self] in
+                    guard let self, self.layoutMode == .horizontal else { return }
+                    self.dropletTransition = .none
+                    if let panel = self.panel {
+                        self.configureMovability(for: panel)
+                        self.applyFrame(self.computeHorizontalFrame(), animated: false)
+                        panel.orderFrontRegardless()
+                    }
+                }
+            } else {
+                dropletTransition = .none
+                isAnimatingDroplet = false
+                animFromProgress = 1
+                animToProgress = 1
+                if let panel { configureMovability(for: panel) }
+                reposition(animated: true)
+                panel?.orderFrontRegardless()
+            }
 
         case .vertical:
+            dropletTransition = .none
             isExpanded = false
             isAnimatingDroplet = false
             isHoveringPill = false
@@ -555,8 +625,9 @@ final class NotchWindowController: ObservableObject {
 
         let cardW = max(measuredCardSize.width, 472)
         let totalW = min(max(cardW + shadowPadding * 2, 540), screen.visibleFrame.width - 20)
-        let cardH = max(measuredCardSize.height, 120)
-        let totalH = min(max(cutout.expandedCardTopY + cardH + shadowPadding + 20, 260), screen.frame.height - 60)
+        let cardH = max(measuredCardSize.height, 210)
+        let baseTop = max(cutout.expandedCardTopY, cutout.topBandHeight + 10 + shadowPadding)
+        let totalH = min(max(baseTop + cardH + shadowPadding + 24, 340), screen.frame.height - 60)
 
         return NSRect(
             x: round(centerX - totalW / 2.0),

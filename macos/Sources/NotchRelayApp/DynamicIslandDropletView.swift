@@ -70,60 +70,79 @@ struct DisplayCutoutGeometry: Equatable, Sendable {
 /// luminous Ice White (#FCFFFF) -> Sky Blue (#0593C6) -> Hot Pink (#D83995) gradient, producing
 /// authentic concave liquid meniscus shoulders pulling smoothly out from beneath the black pill.
 struct LiquidDropletMorphLayer: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @ObservedObject private var skyManager = CircadianSkyManager.shared
+
     /// Linear normalized animation progress in `[0, 1]`.
     let progress: CGFloat
     let cutout: DisplayCutoutGeometry
     let targetCardSize: CGSize
+    var endTopYOverride: CGFloat? = nil
 
     var body: some View {
         let p = min(max(progress, 0), 1)
+        let sky = skyManager.palette
+        let isDark = colorScheme == .dark
 
-        // Visible during the entire liquid transition (ooze out -> bloom -> dissolve into glass).
+        // Visible during the entire liquid transition (ooze out -> meniscus pinch -> dissolve into glass).
         let liquidOpacity: Double = {
-            if p <= 0.004 || p >= 0.96 { return 0 }
+            if p <= 0.004 || p >= 0.97 { return 0 }
             let fadeIn = min(p / 0.08, 1.0)
-            let fadeOut = p > 0.56 ? max(0, 1.0 - (p - 0.56) / 0.36) : 1.0
-            return Double(fadeIn * fadeOut) * 0.94
+            let fadeOut = p > 0.60 ? max(0, 1.0 - (p - 0.60) / 0.35) : 1.0
+            return Double(fadeIn * fadeOut) * 0.96
         }()
 
         if liquidOpacity > 0.005 {
             // Smooth ease-out curve for the droplet descent & bloom.
-            let dropEase = 1.0 - pow(1.0 - p, 2.7)
+            let dropEase = 1.0 - pow(1.0 - p, 2.6)
             let cardW = max(targetCardSize.width, 452)
-            let cardH = max(targetCardSize.height, 198)
+            let cardH = max(targetCardSize.height, 210)
 
-            // Gradient-filled liquid droplet masked by the live metaball Canvas.
+            // Unified Circadian Liquid Glass droplet (obsidian -> sky -> warm sun glow matching Island & HUD)
             ZStack {
-                LinearGradient(
-                    colors: [
-                        ThemePalette.iceWhite,
-                        ThemePalette.skyHighlight,
-                        ThemePalette.skyBlue,
-                        ThemePalette.hotPink.opacity(0.92)
-                    ],
-                    startPoint: UnitPoint(x: 0.25, y: 0.05),
-                    endPoint: UnitPoint(x: 0.85, y: 0.95)
-                )
-                // Soft inner top sheen so the droplet looks 3D and glossy like liquid glass.
+                if isDark {
+                    LinearGradient(
+                        stops: [
+                            .init(color: Color.black.opacity(0.96), location: 0.0),
+                            .init(color: sky.zenith.color.opacity(0.92), location: 0.38),
+                            .init(color: sky.midSky.color.opacity(0.90), location: 0.70),
+                            .init(color: sky.horizonSun.color.opacity(0.92), location: 1.0)
+                        ],
+                        startPoint: UnitPoint(x: 0.5, y: 0.0),
+                        endPoint: UnitPoint(x: sky.sunX, y: 1.0)
+                    )
+                } else {
+                    LinearGradient(
+                        stops: [
+                            .init(color: ThemePalette.iceWhite.opacity(0.96), location: 0.0),
+                            .init(color: sky.midSky.color.opacity(0.88), location: 0.48),
+                            .init(color: sky.horizonSun.color.opacity(0.90), location: 1.0)
+                        ],
+                        startPoint: UnitPoint(x: 0.45, y: 0.05),
+                        endPoint: UnitPoint(x: sky.sunX, y: 0.96)
+                    )
+                }
+
+                // Curved liquid glass specular highlight along the stretching droplet shoulder
                 RadialGradient(
                     colors: [
-                        ThemePalette.iceWhite.opacity(0.75),
+                        ThemePalette.iceWhite.opacity(isDark ? 0.34 : 0.72),
                         Color.clear
                     ],
-                    center: UnitPoint(x: 0.42, y: 0.18),
+                    center: UnitPoint(x: 0.46, y: 0.22),
                     startRadius: 2,
-                    endRadius: 120
+                    endRadius: 150
                 )
             }
             .mask {
                 Canvas { ctx, size in
                     let midX = size.width / 2.0
 
-                    // 1. Anchor blob tucked right behind the black Dynamic Island pill.
-                    //    Its width & slight downward swell create the concave meniscus shoulders!
-                    let anchorW = min(cutout.compactPillWidth * 0.72, 114)
-                    let neckPull = sin(min(p / 0.72, 1.0) * .pi)
-                    let anchorH = cutout.pillHeight + neckPull * 10.0
+                    // 1. Anchor blob tucked right behind the Dynamic Island pill so concave meniscus
+                    //    shoulders pull seamlessly out of the island bottom edge.
+                    let anchorW = min(cutout.compactPillWidth * 0.78, 132)
+                    let neckPull = sin(min(p / 0.74, 1.0) * .pi)
+                    let anchorH = cutout.pillHeight + neckPull * 12.0
                     let anchorRect = CGRect(
                         x: midX - anchorW / 2.0,
                         y: cutout.pillTopInset + 1.0,
@@ -131,18 +150,17 @@ struct LiquidDropletMorphLayer: View {
                         height: anchorH
                     )
 
-                    // 2. Main liquid droplet oozing down from underneath the black pill,
-                    //    starting as a lush cloud/drop (just like Image #1) and expanding
-                    //    seamlessly into the Liquid Glass card's exact footprint.
-                    let startW: CGFloat = 78
-                    let midBoost = sin(min(p / 0.78, 1.0) * .pi) * 34.0
-                    let dropW = startW + (cardW - startW) * pow(dropEase, 1.35) + midBoost * (1.0 - dropEase)
-                    let startH: CGFloat = 28
-                    let dropH = startH + (cardH - startH) * pow(dropEase, 1.55) + neckPull * 24.0
+                    // 2. Main liquid droplet oozing down from underneath the Dynamic Island and
+                    //    swelling organically into the Horizontal Liquid Glass card's exact footprint.
+                    let startW: CGFloat = 86
+                    let midBoost = sin(min(p / 0.80, 1.0) * .pi) * 38.0
+                    let dropW = startW + (cardW - startW) * pow(dropEase, 1.32) + midBoost * (1.0 - dropEase)
+                    let startH: CGFloat = 32
+                    let dropH = startH + (cardH - startH) * pow(dropEase, 1.50) + neckPull * 28.0
 
                     let startTopY = cutout.pillTopInset + 6.0
-                    let endTopY = cutout.expandedCardTopY
-                    let dropTopY = startTopY + (endTopY - startTopY) * min(1.0, dropEase * 1.18)
+                    let endTopY = endTopYOverride ?? cutout.expandedCardTopY
+                    let dropTopY = startTopY + (endTopY - startTopY) * min(1.0, dropEase * 1.15)
 
                     let dropRect = CGRect(
                         x: midX - dropW / 2.0,
@@ -151,12 +169,12 @@ struct LiquidDropletMorphLayer: View {
                         height: dropH
                     )
 
-                    // 3. Meniscus bridge connecting the pill underside and the droplet shoulders
-                    //    for p in 0.05...0.64, pinching cleanly off as the card opens.
-                    let bridgeStrength = max(0, sin(min(p / 0.66, 1.0) * .pi))
-                    let bridgeW = max(24, anchorW * 0.86 * bridgeStrength)
+                    // 3. Elastic liquid meniscus bridge connecting the island underside and droplet
+                    //    shoulders, pinching off cleanly with surface tension around p ≈ 0.65.
+                    let bridgeStrength = max(0, sin(min(p / 0.68, 1.0) * .pi))
+                    let bridgeW = max(26, anchorW * 0.90 * bridgeStrength)
                     let bridgeTop = cutout.pillBottomY - 12.0
-                    let bridgeBottom = dropTopY + min(dropH * 0.42, 34.0)
+                    let bridgeBottom = dropTopY + min(dropH * 0.44, 38.0)
                     let bridgeH = max(14, bridgeBottom - bridgeTop)
                     let bridgeRect = CGRect(
                         x: midX - bridgeW / 2.0,
@@ -165,11 +183,11 @@ struct LiquidDropletMorphLayer: View {
                         height: bridgeH
                     )
 
-                    // Crisp GPU metaball merge: blur + alphaThreshold fuses overlapping shapes
+                    // Crisp GPU metaball merge: blur + alphaThreshold fuses overlapping blobs
                     // into smooth concave liquid shoulders with zero sharp corners.
                     ctx.drawLayer { layer in
                         layer.addFilter(.alphaThreshold(min: 0.48, color: .white))
-                        layer.addFilter(.blur(radius: 15))
+                        layer.addFilter(.blur(radius: 16))
 
                         layer.fill(
                             Path(roundedRect: anchorRect, cornerRadius: anchorH / 2.0),
@@ -181,7 +199,7 @@ struct LiquidDropletMorphLayer: View {
                                 with: .color(.white)
                             )
                         }
-                        let dropCorner = min(dropH / 2.0, 28.0 + (1.0 - dropEase) * 20.0)
+                        let dropCorner = min(dropH / 2.0, 36.0 + (1.0 - dropEase) * 20.0)
                         layer.fill(
                             Path(roundedRect: dropRect, cornerRadius: dropCorner),
                             with: .color(.white)
@@ -189,7 +207,7 @@ struct LiquidDropletMorphLayer: View {
                     }
                 }
             }
-            .shadow(color: ThemePalette.skyBlue.opacity(0.32 * liquidOpacity), radius: 14, y: 6)
+            .shadow(color: sky.midSky.color.opacity(0.38 * liquidOpacity), radius: 18, y: 8)
             .opacity(liquidOpacity)
             .allowsHitTesting(false)
         }

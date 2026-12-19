@@ -118,76 +118,89 @@ struct LiquidGlassSurface: View {
             )
             .opacity(isDark ? 0.55 : 0.62)
 
-            // Layer 3: Silky satin frosted base veil
-            LinearGradient(
-                colors: isDark
-                    ? [
-                        Color.black.opacity(0.28),
-                        ThemePalette.iceWhite.opacity(0.04),
-                        ThemePalette.iceWhite.opacity(0.06)
-                    ]
-                    : [
+            // Layer 3: Obsidian smoked glass base in Dark Mode (unified with Dynamic Island) /
+            // airy frosted pearl veil in Light Mode
+            if isDark {
+                ZStack {
+                    Color.black.opacity(0.68)
+                    RadialGradient(
+                        stops: [
+                            .init(color: Color.clear, location: 0.0),
+                            .init(color: Color.black.opacity(0.28), location: 0.62),
+                            .init(color: Color.black.opacity(0.62), location: 1.0)
+                        ],
+                        center: UnitPoint(x: 0.5, y: 0.65),
+                        startRadius: 24,
+                        endRadius: 310
+                    )
+                }
+            } else {
+                LinearGradient(
+                    colors: [
                         ThemePalette.iceWhite.opacity(0.42),
                         ThemePalette.iceWhite.opacity(0.24),
                         ThemePalette.iceWhite.opacity(0.28)
                     ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-
-            // Layer 4: Real-sun Circadian Sky & Horizon Glow (rich enough on Light glass, luminous on Dark)
-            ZStack {
-                // Upper sky dome
-                LinearGradient(
-                    colors: [
-                        zenithColor.opacity(isDark ? 0.34 : 0.24),
-                        midColor.opacity(isDark ? 0.22 : 0.16),
-                        Color.clear
-                    ],
                     startPoint: .top,
-                    endPoint: UnitPoint(x: 0.5, y: 0.68)
+                    endPoint: .bottom
                 )
+            }
 
-                // Mid-sky luminous bloom
+            // Layer 4: Real-sun Circadian Sky & Horizon Glow (unified with Native Dynamic Island)
+            ZStack {
+                // Upper sky dome (on Dark Mode fades gently into obsidian top just like Dynamic Island)
+                if !isDark {
+                    LinearGradient(
+                        colors: [
+                            zenithColor.opacity(0.24),
+                            midColor.opacity(0.16),
+                            Color.clear
+                        ],
+                        startPoint: .top,
+                        endPoint: UnitPoint(x: 0.5, y: 0.68)
+                    )
+                }
+
+                // Mid-sky luminous bloom rising from below
                 RadialGradient(
                     stops: [
-                        .init(color: midColor.opacity(isDark ? 0.36 : 0.30), location: 0.0),
-                        .init(color: zenithColor.opacity(isDark ? 0.22 : 0.18), location: 0.52),
+                        .init(color: midColor.opacity(isDark ? 0.52 : 0.30), location: 0.0),
+                        .init(color: zenithColor.opacity(isDark ? 0.40 : 0.18), location: 0.46),
                         .init(color: Color.clear, location: 1.0)
                     ],
-                    center: UnitPoint(x: 1.0 - sky.sunX * 0.45, y: 0.36),
+                    center: isDark ? UnitPoint(x: 0.5, y: 0.86) : UnitPoint(x: 1.0 - sky.sunX * 0.45, y: 0.36),
                     startRadius: 6,
-                    endRadius: 270
+                    endRadius: isDark ? 255 : 270
                 )
 
                 // Real sun horizon glow (warm sunrise tangerine in morning, bright zenith at noon,
                 // vivid sunset orange in evening, calm moonlight at night)
                 RadialGradient(
                     stops: [
-                        .init(color: sunColor.opacity(isDark ? 0.42 : 0.48), location: 0.0),
-                        .init(color: sunColor.opacity(isDark ? 0.22 : 0.24), location: 0.45),
+                        .init(color: sunColor.opacity(isDark ? 0.56 : 0.48), location: 0.0),
+                        .init(color: sunColor.opacity(isDark ? 0.28 : 0.24), location: 0.42),
                         .init(color: Color.clear, location: 1.0)
                     ],
-                    center: UnitPoint(x: sky.sunX, y: 1.06),
+                    center: UnitPoint(x: sky.sunX, y: 1.08),
                     startRadius: 4,
-                    endRadius: 225
+                    endRadius: isDark ? 195 : 225
                 )
 
-                // Delicate fluted frosted glass ribs (淡长虹磨砂折射纹理)
+                // Vertical fluted frosted glass ribs (unified 46-rib fluted glass across Island & HUD)
                 GeometryReader { geo in
-                    let ribCount = 42
+                    let ribCount = 46
                     HStack(spacing: 0) {
                         ForEach(0..<ribCount, id: \.self) { idx in
                             let centerDist = abs(Double(idx) - Double(ribCount - 1) / 2.0) / (Double(ribCount) / 2.0)
-                            let falloff = pow(max(0, 1.0 - centerDist), 1.15)
+                            let falloff = pow(max(0, 1.0 - centerDist), 1.22)
                             LinearGradient(
                                 stops: isDark
                                     ? [
-                                        .init(color: Color.black.opacity(0.10 * falloff), location: 0.0),
-                                        .init(color: Color.clear, location: 0.25),
-                                        .init(color: ThemePalette.iceWhite.opacity(0.10 * falloff), location: 0.55),
-                                        .init(color: sunColor.opacity(0.07 * falloff), location: 0.72),
-                                        .init(color: Color.black.opacity(0.08 * falloff), location: 1.0)
+                                        .init(color: Color.black.opacity(0.16 * falloff), location: 0.0),
+                                        .init(color: Color.clear, location: 0.22),
+                                        .init(color: midColor.opacity(0.20 * falloff), location: 0.52),
+                                        .init(color: ThemePalette.iceWhite.opacity(0.13 * falloff), location: 0.68),
+                                        .init(color: Color.black.opacity(0.14 * falloff), location: 1.0)
                                     ]
                                     : [
                                         .init(color: zenithColor.opacity(0.06 * falloff), location: 0.0),
@@ -202,15 +215,15 @@ struct LiquidGlassSurface: View {
                         }
                     }
                     .frame(width: geo.size.width, height: geo.size.height)
-                    .blur(radius: 0.7)
+                    .blur(radius: 0.65)
                 }
                 .mask {
                     LinearGradient(
                         stops: [
                             .init(color: .clear, location: 0.0),
-                            .init(color: .white.opacity(0.48), location: 0.24),
+                            .init(color: .white.opacity(isDark ? 0.30 : 0.48), location: 0.20),
                             .init(color: .white.opacity(0.95), location: 0.72),
-                            .init(color: .white.opacity(0.85), location: 1.0)
+                            .init(color: .white.opacity(0.90), location: 1.0)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -219,8 +232,10 @@ struct LiquidGlassSurface: View {
                         LinearGradient(
                             stops: [
                                 .init(color: .clear, location: 0.0),
-                                .init(color: .white, location: 0.14),
-                                .init(color: .white, location: 0.86),
+                                .init(color: .white.opacity(0.60), location: 0.10),
+                                .init(color: .white, location: 0.22),
+                                .init(color: .white, location: 0.78),
+                                .init(color: .white.opacity(0.60), location: 0.90),
                                 .init(color: .clear, location: 1.0)
                             ],
                             startPoint: .leading,
@@ -235,12 +250,12 @@ struct LiquidGlassSurface: View {
             // Curved top specular highlight simulating thick frosted glass bezel reflection.
             LinearGradient(
                 colors: [
-                    ThemePalette.iceWhite.opacity((isDark ? 0.24 : 0.46) * highlightStrength),
-                    ThemePalette.iceWhite.opacity((isDark ? 0.04 : 0.08) * highlightStrength),
+                    ThemePalette.iceWhite.opacity((isDark ? 0.14 : 0.46) * highlightStrength),
+                    ThemePalette.iceWhite.opacity((isDark ? 0.02 : 0.08) * highlightStrength),
                     Color.clear
                 ],
                 startPoint: .top,
-                endPoint: UnitPoint(x: 0.5, y: 0.38)
+                endPoint: UnitPoint(x: 0.5, y: 0.34)
             )
             .allowsHitTesting(false)
         }
@@ -250,15 +265,15 @@ struct LiquidGlassSurface: View {
                 .strokeBorder(
                     LinearGradient(
                         colors: [
-                            ThemePalette.iceWhite.opacity((isDark ? 0.56 : 0.90) * highlightStrength),
-                            midColor.opacity((isDark ? 0.26 : 0.34) * highlightStrength),
-                            sunColor.opacity((isDark ? 0.24 : 0.36) * highlightStrength),
-                            ThemePalette.iceWhite.opacity((isDark ? 0.16 : 0.42) * highlightStrength)
+                            ThemePalette.iceWhite.opacity((isDark ? 0.24 : 0.90) * highlightStrength),
+                            midColor.opacity((isDark ? 0.20 : 0.34) * highlightStrength),
+                            sunColor.opacity((isDark ? 0.18 : 0.36) * highlightStrength),
+                            ThemePalette.iceWhite.opacity((isDark ? 0.10 : 0.42) * highlightStrength)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    lineWidth: 1.0
+                    lineWidth: isDark ? 0.85 : 1.0
                 )
         )
     }
