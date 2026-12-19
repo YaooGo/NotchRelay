@@ -271,8 +271,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         notchController.$layoutMode
             .receive(on: RunLoop.main)
+            .sink { [weak self] mode in
+                guard let self else { return }
+                self.syncNativeDynamicIsland()
+                if mode != .dynamicIsland {
+                    Task { await self.bridge.refresh() }
+                }
+            }
+            .store(in: &cancellables)
+
+        NSWorkspace.shared.notificationCenter
+            .publisher(for: NSWorkspace.didWakeNotification)
+            .receive(on: RunLoop.main)
             .sink { [weak self] _ in
-                self?.syncNativeDynamicIsland()
+                guard let self else { return }
+                Task { await self.bridge.refresh(forceRefresh: true) }
             }
             .store(in: &cancellables)
 
