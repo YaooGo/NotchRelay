@@ -16,8 +16,6 @@ struct NotchView: View {
     @ObservedObject var controller: NotchWindowController
     @ObservedObject var bridge: CoreBridge
 
-    private let windowOptions = ["5h", "24h"]
-
     private var activeAgent: AgentKind {
         bridge.resolvedIslandAgent(from: availableAgents)
     }
@@ -257,7 +255,6 @@ struct NotchView: View {
 
                 Spacer(minLength: 6)
 
-                windowSwitcher
                 modeQuickButtons(current: .dynamicIsland)
 
                 iconChipButton(
@@ -385,7 +382,6 @@ struct NotchView: View {
 
                 Spacer(minLength: 6)
 
-                windowSwitcher
                 modeQuickButtons(current: .horizontal)
 
                 iconChipButton(
@@ -744,37 +740,6 @@ struct NotchView: View {
     }
 
     // MARK: - Shared Controls
-
-    private var windowSwitcher: some View {
-        HStack(spacing: 2) {
-            ForEach(windowOptions, id: \.self) { option in
-                let selected = bridge.windowDuration == option
-                Button {
-                    guard bridge.windowDuration != option else { return }
-                    withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
-                        bridge.windowDuration = option
-                    }
-                } label: {
-                    Text(option)
-                        .font(.system(size: 9.5, weight: selected ? .bold : .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(selected ? ThemePalette.iceWhite : ThemePalette.secondaryText(colorScheme))
-                        .padding(.horizontal, 6.5)
-                        .padding(.vertical, 2.5)
-                        .background(
-                            selected ? ThemePalette.skyBlue : Color.clear,
-                            in: Capsule()
-                        )
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(2)
-        .background(ThemePalette.chipFill(colorScheme), in: Capsule())
-        .overlay(Capsule().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.6))
-        .help("Switch rolling usage window (5h / 24h)")
-    }
 
     private func modeQuickButtons(current: HUDLayoutMode) -> some View {
         HStack(spacing: 2) {

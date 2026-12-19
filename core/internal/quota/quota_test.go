@@ -157,14 +157,32 @@ func TestDiskCacheAndFreshness(t *testing.T) {
 		t.Fatalf("failed to reload cache: %+v", loaded)
 	}
 
-	if !isFresh(loaded.Providers[model.AgentAGY], now.Add(30*time.Second), DefaultCacheTTL) {
-		t.Fatal("expected AGY cache entry to be fresh at +30s")
+	if !isFresh(loaded.Providers[model.AgentAGY], now.Add(15*time.Second), DefaultCacheTTL) {
+		t.Fatal("expected AGY cache entry to be fresh at +15s")
 	}
-	if isFresh(loaded.Providers[model.AgentAGY], now.Add(65*time.Second), DefaultCacheTTL) {
-		t.Fatal("expected AGY cache entry to expire at +65s")
+	if isFresh(loaded.Providers[model.AgentAGY], now.Add(30*time.Second), DefaultCacheTTL) {
+		t.Fatal("expected AGY cache entry to expire at +30s")
 	}
-	// Error entries expire after DefaultErrorTTL (20s), not 60s
-	if isFresh(loaded.Providers[model.AgentCodex], now.Add(25*time.Second), DefaultCacheTTL) {
+	// Error entries expire after DefaultErrorTTL (15s), not DefaultCacheTTL
+	if isFresh(loaded.Providers[model.AgentCodex], now.Add(16*time.Second), DefaultCacheTTL) {
 		t.Fatal("expected errored Codex entry to expire after DefaultErrorTTL")
+	}
+	// Entries whose reset timestamp has elapsed must invalidate immediately even within TTL.
+	resetAt := now.Add(5 * time.Second)
+	resetting := &model.ProviderStatus{
+		Agent:       model.AgentCodex,
+		Installed:   true,
+		QuotaSource: SourceLiveRPC,
+		CheckedAt:   now,
+		RateLimitPrimary: &model.RateLimitWindow{
+			UsedPercent: 96,
+			ResetsAt:    &resetAt,
+		},
+	}
+	if !isFresh(resetting, now.Add(3*time.Second), DefaultCacheTTL) {
+		t.Fatal("expected entry to stay fresh before ResetsAt")
+	}
+	if isFresh(resetting, now.Add(5*time.Second), DefaultCacheTTL) {
+		t.Fatal("expected entry to invalidate immediately at ResetsAt")
 	}
 }

@@ -20,8 +20,8 @@ const (
 	SourceLocalOnly     = "local_only"
 	SourceDisconnected  = "disconnected"
 	SourceNotInstalled  = "not_installed"
-	DefaultCacheTTL     = 60 * time.Second
-	DefaultErrorTTL     = 20 * time.Second
+	DefaultCacheTTL     = 25 * time.Second
+	DefaultErrorTTL     = 15 * time.Second
 	DefaultFetchTimeout = 15 * time.Second
 )
 
@@ -145,6 +145,14 @@ func saveCache(path string, snap *Snapshot) {
 
 func isFresh(st *model.ProviderStatus, now time.Time, ttl time.Duration) bool {
 	if st == nil || st.CheckedAt.IsZero() {
+		return false
+	}
+	// If any quota window's reset timestamp has just elapsed, immediately invalidate cache
+	// so the newly reset 100% balance shows up without waiting for TTL expiry.
+	if st.RateLimitPrimary != nil && st.RateLimitPrimary.ResetsAt != nil && !now.Before(*st.RateLimitPrimary.ResetsAt) {
+		return false
+	}
+	if st.RateLimitSecondary != nil && st.RateLimitSecondary.ResetsAt != nil && !now.Before(*st.RateLimitSecondary.ResetsAt) {
 		return false
 	}
 	age := now.Sub(st.CheckedAt)
