@@ -108,7 +108,7 @@ struct ConnectionsOnboardingView: View {
     }
 
     private var connectedCount: Int {
-        bridge.providers.filter(\.authenticated).count
+        bridge.providers.filter { $0.authenticated && $0.isLiveQuota }.count
     }
 
     var body: some View {
@@ -393,16 +393,16 @@ struct ConnectionsOnboardingView: View {
             let isLive = provider.isLiveQuota
             HStack(spacing: 4) {
                 Circle()
-                    .fill(isLive ? Color(red: 0.16, green: 0.80, blue: 0.56) : ThemePalette.skyBlue)
+                    .fill(isLive ? Color(red: 0.16, green: 0.80, blue: 0.56) : ThemePalette.tertiaryText(colorScheme))
                     .frame(width: 5.5, height: 5.5)
-                Text(isLive ? "Live Quota" : "Connected · Local")
+                Text(isLive ? "Live Quota" : "No Live Quota")
                     .font(.system(size: 9.5, weight: .bold, design: .rounded))
             }
-            .foregroundStyle(isLive ? Color(red: 0.16, green: 0.80, blue: 0.56) : ThemePalette.skyBlue)
+            .foregroundStyle(isLive ? Color(red: 0.16, green: 0.80, blue: 0.56) : ThemePalette.secondaryText(colorScheme))
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
             .background(
-                (isLive ? Color(red: 0.16, green: 0.80, blue: 0.56) : ThemePalette.skyBlue).opacity(0.14),
+                (isLive ? Color(red: 0.16, green: 0.80, blue: 0.56) : ThemePalette.secondaryText(colorScheme)).opacity(0.14),
                 in: Capsule()
             )
         } else {
@@ -445,7 +445,7 @@ struct ConnectionsOnboardingView: View {
         case "live_oauth":
             parts.append("via Claude OAuth")
         default:
-            parts.append("local session logs")
+            parts.append("hidden in HUD until active")
         }
         return parts.joined(separator: " · ")
     }

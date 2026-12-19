@@ -75,6 +75,11 @@ func AggregateWithOptions(
 			if st, ok := liveSnap.Providers[a.Kind()]; ok && st != nil {
 				overlayProviderStatus(sum, st)
 			}
+			// Hide providers that have neither a verified live subscription quota nor
+			// any active local session/token usage in the current window (prevents phantom 100% rings).
+			if sum.RateLimitPrimary == nil && sum.SessionCount == 0 && sum.Tokens.TotalTokens == 0 {
+				sum.Available = false
+			}
 		}
 		if sum.QuotaSource == "" {
 			if sum.Available {
@@ -108,13 +113,11 @@ func overlayProviderStatus(sum *model.UsageSummary, st *model.ProviderStatus) {
 	if st.PlanType != "" {
 		sum.PlanType = st.PlanType
 	}
-	if st.Authenticated {
-		sum.Available = true
-	}
 	if st.RateLimitPrimary != nil {
 		cp := *st.RateLimitPrimary
 		sum.RateLimitPrimary = &cp
 		sum.BudgetUsedPercent = cp.UsedPercent
+		sum.Available = true
 	}
 	if st.RateLimitSecondary != nil {
 		cp := *st.RateLimitSecondary

@@ -46,7 +46,7 @@ final class NativeDynamicIslandBridge {
         guard #available(macOS 27.3, *) else { return }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
 
-        let availableAgents = (report?.agents ?? []).filter(\.available)
+        let availableAgents = (report?.agents ?? []).filter(\.hasActiveQuota)
         let activeAgent: AgentKind = {
             if let sessionAgent = report?.activeSession?.agent,
                availableAgents.contains(where: { $0.agent == sessionAgent }) {

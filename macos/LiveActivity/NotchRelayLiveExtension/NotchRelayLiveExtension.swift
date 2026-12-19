@@ -100,11 +100,13 @@ struct NotchRelayLiveActivityWidget: Widget {
                     secondaryPct: context.state.activeSecondaryPercent,
                     secondaryIsWarning: context.state.activeSecondaryIsWarning
                 )
+                .padding(.trailing, 5)
             } compactTrailing: {
                 Text("\(context.state.activePercent)%")
                     .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(context.state.activeIsWarning ? hotPink : iceWhite.opacity(0.94))
+                    .padding(.leading, 3)
             } minimal: {
                 // Coexists cleanly alongside system Now Playing (e.g. NetEase Cloud Music).
                 miniGlassRing(
@@ -483,17 +485,20 @@ struct NotchRelayLiveActivityWidget: Widget {
         return ZStack {
             Circle()
                 .fill(iceWhite.opacity(0.08))
+                .padding(1.5)
             Circle()
-                .stroke(iceWhite.opacity(0.18), lineWidth: 2.2)
+                .stroke(iceWhite.opacity(0.18), lineWidth: 2.1)
+                .padding(1.5)
             Circle()
                 .trim(from: 0, to: max(0.06, clamped))
-                .stroke(color, style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                .stroke(color, style: StrokeStyle(lineWidth: 2.1, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                .padding(1.5)
             Image(systemName: symbolFor(agentRaw: agentRaw))
-                .font(.system(size: 8, weight: .semibold))
+                .font(.system(size: 7.5, weight: .semibold))
                 .foregroundStyle(iceWhite)
         }
-        .frame(width: 20, height: 20)
+        .frame(width: 21, height: 21)
     }
 
     private func symbolFor(agentRaw: String) -> String {

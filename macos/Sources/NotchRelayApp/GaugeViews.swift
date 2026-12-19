@@ -24,7 +24,7 @@ struct GaugeEntry: Identifiable {
         displayMode: QuotaDisplayMode = .remaining
     ) -> [GaugeEntry] {
         var items: [GaugeEntry] = []
-        for summary in summaries where summary.available {
+        for summary in summaries where summary.hasActiveQuota {
             if let primary = summary.rateLimitPrimary {
                 let pLabel = primary.label?.isEmpty == false
                     ? primary.label!
