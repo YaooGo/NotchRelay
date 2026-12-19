@@ -96,7 +96,9 @@ struct NotchRelayLiveActivityWidget: Widget {
                 miniGlassRing(
                     agentRaw: context.state.activeAgentRaw,
                     pct: context.state.activePercent,
-                    isWarning: context.state.activeIsWarning
+                    isWarning: context.state.activeIsWarning,
+                    secondaryPct: context.state.activeSecondaryPercent,
+                    secondaryIsWarning: context.state.activeSecondaryIsWarning
                 )
             } compactTrailing: {
                 Text("\(context.state.activePercent)%")
@@ -108,7 +110,9 @@ struct NotchRelayLiveActivityWidget: Widget {
                 miniGlassRing(
                     agentRaw: context.state.activeAgentRaw,
                     pct: context.state.activePercent,
-                    isWarning: context.state.activeIsWarning
+                    isWarning: context.state.activeIsWarning,
+                    secondaryPct: context.state.activeSecondaryPercent,
+                    secondaryIsWarning: context.state.activeSecondaryIsWarning
                 )
             }
             .contentMargins(.horizontal, 0, for: .expanded)
@@ -231,45 +235,76 @@ struct NotchRelayLiveActivityWidget: Widget {
     }
 
     private func glassGaugePod(gauge: NotchRelayIslandGauge, compact: Bool) -> some View {
-        let clamped = Double(min(max(gauge.percent, 0), 100)) / 100.0
-        let ringColor = accentFor(agentRaw: gauge.agentRaw, isWarning: gauge.isWarning, isSecondary: gauge.isSecondary)
-        let ringSize: CGFloat = compact ? 38 : 42
+        let innerClamped = Double(min(max(gauge.percent, 0), 100)) / 100.0
+        let innerColor = accentFor(agentRaw: gauge.agentRaw, isWarning: gauge.isWarning, isSecondary: false)
+        let hasOuter = gauge.secondaryPercent != nil
+        let outerClamped = Double(min(max(gauge.secondaryPercent ?? 0, 0), 100)) / 100.0
+        let outerColor = gauge.secondaryIsWarning ? hotPink : skyBlue.opacity(0.92)
+        let outerSize: CGFloat = compact ? 44 : 48
+        let ringWidth: CGFloat = hasOuter ? 2.8 : 3.0
+        let innerSize: CGFloat = hasOuter ? (outerSize - ringWidth * 2 - 5.2) : outerSize
 
-        return VStack(spacing: 6) {
+        return VStack(spacing: 5.5) {
             ZStack {
                 Circle()
                     .fill(
                         RadialGradient(
                             colors: [
                                 iceWhite.opacity(0.14),
-                                iceWhite.opacity(0.04)
+                                iceWhite.opacity(0.03)
                             ],
                             center: .topLeading,
                             startRadius: 2,
-                            endRadius: 26
+                            endRadius: outerSize * 0.6
                         )
                     )
 
-                Circle()
-                    .stroke(iceWhite.opacity(0.12), lineWidth: 2.5)
+                // Outer ring (大圈): Weekly (7d) quota
+                if hasOuter {
+                    Circle()
+                        .stroke(iceWhite.opacity(0.11), lineWidth: ringWidth)
 
-                Circle()
-                    .trim(from: 0, to: max(0.05, clamped))
-                    .stroke(
-                        AngularGradient(
-                            gradient: Gradient(colors: [skyBlue.opacity(0.85), ringColor, skyBlue.opacity(0.85)]),
-                            center: .center
-                        ),
-                        style: StrokeStyle(lineWidth: 2.7, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(-90))
-                    .shadow(color: ringColor.opacity(0.65), radius: 4)
+                    Circle()
+                        .trim(from: 0, to: max(0.04, outerClamped))
+                        .stroke(
+                            AngularGradient(
+                                gradient: Gradient(colors: [
+                                    gauge.secondaryIsWarning ? warmPeach : deepCobalt.opacity(0.9),
+                                    outerColor,
+                                    gauge.secondaryIsWarning ? warmPeach : skyGlow.opacity(0.85)
+                                ]),
+                                center: .center
+                            ),
+                            style: StrokeStyle(lineWidth: ringWidth, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                        .shadow(color: outerColor.opacity(0.55), radius: 3.5)
+                }
 
-                Image(systemName: symbolFor(agentRaw: gauge.agentRaw))
-                    .font(.system(size: compact ? 12 : 13.5, weight: .regular))
-                    .foregroundStyle(iceWhite.opacity(0.94))
+                // Inner ring (小圈): 5h quota (or single full ring when no weekly window exists)
+                ZStack {
+                    Circle()
+                        .stroke(iceWhite.opacity(0.14), lineWidth: ringWidth)
+
+                    Circle()
+                        .trim(from: 0, to: max(0.04, innerClamped))
+                        .stroke(
+                            AngularGradient(
+                                gradient: Gradient(colors: [skyBlue.opacity(0.85), innerColor, skyBlue.opacity(0.85)]),
+                                center: .center
+                            ),
+                            style: StrokeStyle(lineWidth: ringWidth, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                        .shadow(color: innerColor.opacity(0.65), radius: 3.5)
+
+                    Image(systemName: symbolFor(agentRaw: gauge.agentRaw))
+                        .font(.system(size: hasOuter ? (compact ? 10.5 : 11.5) : (compact ? 12 : 13.5), weight: .regular))
+                        .foregroundStyle(iceWhite.opacity(0.94))
+                }
+                .frame(width: innerSize, height: innerSize)
             }
-            .frame(width: ringSize, height: ringSize)
+            .frame(width: outerSize, height: outerSize)
 
             Text("\(gauge.percent)%")
                 .font(.system(size: compact ? 15.5 : 17.5, weight: .regular, design: .serif))
@@ -277,10 +312,25 @@ struct NotchRelayLiveActivityWidget: Widget {
                 .foregroundStyle(gauge.isWarning ? warmPeach : iceWhite)
 
             VStack(spacing: 1.5) {
-                Text(gauge.title)
-                    .font(.system(size: compact ? 8.8 : 9.5, weight: .medium, design: .monospaced))
-                    .foregroundStyle(iceWhite.opacity(0.84))
+                if let secPct = gauge.secondaryPercent {
+                    let secTag = gauge.secondaryLabel ?? "7d"
+                    HStack(spacing: 3) {
+                        Text(gauge.title)
+                            .foregroundStyle(iceWhite.opacity(0.86))
+                        Text("·")
+                            .foregroundStyle(iceWhite.opacity(0.42))
+                        Text("\(secTag) \(secPct)%")
+                            .foregroundStyle(gauge.secondaryIsWarning ? warmPeach : skyGlow.opacity(0.90))
+                    }
+                    .font(.system(size: compact ? 8.6 : 9.2, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
                     .lineLimit(1)
+                } else {
+                    Text(gauge.title)
+                        .font(.system(size: compact ? 8.8 : 9.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(iceWhite.opacity(0.84))
+                        .lineLimit(1)
+                }
 
                 Text(gauge.subtitle)
                     .font(.system(size: compact ? 8.0 : 8.5, weight: .regular, design: .monospaced))
@@ -290,23 +340,46 @@ struct NotchRelayLiveActivityWidget: Widget {
         }
     }
 
-    private func miniGlassRing(agentRaw: String, pct: Int, isWarning: Bool) -> some View {
+    private func miniGlassRing(
+        agentRaw: String,
+        pct: Int,
+        isWarning: Bool,
+        secondaryPct: Int? = nil,
+        secondaryIsWarning: Bool = false
+    ) -> some View {
         let clamped = Double(min(max(pct, 0), 100)) / 100.0
         let color = accentFor(agentRaw: agentRaw, isWarning: isWarning, isSecondary: false)
+        let hasOuter = secondaryPct != nil
+        let outerClamped = Double(min(max(secondaryPct ?? 0, 0), 100)) / 100.0
+        let outerColor = secondaryIsWarning ? hotPink : skyBlue.opacity(0.88)
+
         return ZStack {
             Circle()
                 .fill(iceWhite.opacity(0.07))
-            Circle()
-                .stroke(iceWhite.opacity(0.16), lineWidth: 2.0)
-            Circle()
-                .trim(from: 0, to: max(0.06, clamped))
-                .stroke(color, style: StrokeStyle(lineWidth: 2.0, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Image(systemName: symbolFor(agentRaw: agentRaw))
-                .font(.system(size: 8, weight: .semibold))
-                .foregroundStyle(iceWhite)
+
+            if hasOuter {
+                Circle()
+                    .stroke(iceWhite.opacity(0.12), lineWidth: 1.8)
+                Circle()
+                    .trim(from: 0, to: max(0.06, outerClamped))
+                    .stroke(outerColor, style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+
+            ZStack {
+                Circle()
+                    .stroke(iceWhite.opacity(0.18), lineWidth: hasOuter ? 1.8 : 2.0)
+                Circle()
+                    .trim(from: 0, to: max(0.06, clamped))
+                    .stroke(color, style: StrokeStyle(lineWidth: hasOuter ? 1.8 : 2.0, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Image(systemName: symbolFor(agentRaw: agentRaw))
+                    .font(.system(size: hasOuter ? 6.5 : 8, weight: .semibold))
+                    .foregroundStyle(iceWhite)
+            }
+            .frame(width: hasOuter ? 15.5 : 20, height: hasOuter ? 15.5 : 20)
         }
-        .frame(width: 20, height: 20)
+        .frame(width: hasOuter ? 21.5 : 20, height: hasOuter ? 21.5 : 20)
     }
 
     private func symbolFor(agentRaw: String) -> String {

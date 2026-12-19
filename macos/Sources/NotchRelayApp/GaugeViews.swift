@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Single circular gauge item displayed in Horizontal Bar and Dynamic Island modes.
-/// Mirrors Image #1: one ring per active subscription window (e.g. AGY 5h, Codex 5h, Codex 7d, Claude 5h).
+/// Single subscription gauge item displayed in Horizontal Bar and Dynamic Island modes.
+/// Uses concentric dual rings per agent when a weekly (7d) quota exists:
+/// outer ring (大圈) = 7d weekly quota, inner ring (小圈) = 5h quota.
 struct GaugeEntry: Identifiable {
     let id: String
     let agent: AgentKind
@@ -9,6 +10,10 @@ struct GaugeEntry: Identifiable {
     let percent: Double
     let usedPercent: Double
     let isWarning: Bool
+    let secondaryPercent: Double?
+    let secondaryUsedPercent: Double?
+    let secondaryIsWarning: Bool
+    let secondaryLabel: String?
     let label: String
     let subtitle: String
     let isSecondaryWindow: Bool
@@ -27,6 +32,21 @@ struct GaugeEntry: Identifiable {
                 let pSub = Formatters.countdown(until: primary.resetsAt)
                     ?? (summary.tokens.totalTokens > 0 ? Formatters.tokens(summary.tokens.totalTokens) : "\(summary.sessionCount) sess")
                 let used = min(max(primary.usedPercent, 0), 100)
+
+                var secDisplay: Double?
+                var secUsed: Double?
+                var secWarn = false
+                var secLabel: String?
+                if let secondary = summary.rateLimitSecondary {
+                    let sUsed = min(max(secondary.usedPercent, 0), 100)
+                    secUsed = sUsed
+                    secDisplay = displayMode.displayPercent(usedPercent: sUsed)
+                    secWarn = displayMode.isWarning(usedPercent: sUsed)
+                    secLabel = secondary.label?.isEmpty == false
+                        ? secondary.label!
+                        : Formatters.windowLabel(minutes: secondary.windowMinutes, fallback: "7d")
+                }
+
                 items.append(GaugeEntry(
                     id: "\(summary.agent.rawValue)-primary",
                     agent: summary.agent,
@@ -34,29 +54,14 @@ struct GaugeEntry: Identifiable {
                     percent: displayMode.displayPercent(usedPercent: used),
                     usedPercent: used,
                     isWarning: displayMode.isWarning(usedPercent: used),
-                    label: "\(summary.agent.shortLabel) \(pLabel)",
+                    secondaryPercent: secDisplay,
+                    secondaryUsedPercent: secUsed,
+                    secondaryIsWarning: secWarn,
+                    secondaryLabel: secLabel,
+                    label: secDisplay != nil ? summary.agent.shortLabel : "\(summary.agent.shortLabel) \(pLabel)",
                     subtitle: pSub,
                     isSecondaryWindow: false
                 ))
-
-                if let secondary = summary.rateLimitSecondary {
-                    let sLabel = secondary.label?.isEmpty == false
-                        ? secondary.label!
-                        : Formatters.windowLabel(minutes: secondary.windowMinutes, fallback: "7d")
-                    let sSub = Formatters.countdown(until: secondary.resetsAt) ?? "rolling"
-                    let secUsed = min(max(secondary.usedPercent, 0), 100)
-                    items.append(GaugeEntry(
-                        id: "\(summary.agent.rawValue)-secondary",
-                        agent: summary.agent,
-                        summary: summary,
-                        percent: displayMode.displayPercent(usedPercent: secUsed),
-                        usedPercent: secUsed,
-                        isWarning: displayMode.isWarning(usedPercent: secUsed),
-                        label: "\(summary.agent.shortLabel) \(sLabel)",
-                        subtitle: sSub,
-                        isSecondaryWindow: true
-                    ))
-                }
             } else {
                 let used = min(max(summary.budgetUsedPercent, 0), 100)
                 let sub: String
@@ -74,6 +79,10 @@ struct GaugeEntry: Identifiable {
                     percent: displayMode.displayPercent(usedPercent: used),
                     usedPercent: used,
                     isWarning: displayMode.isWarning(usedPercent: used),
+                    secondaryPercent: nil,
+                    secondaryUsedPercent: nil,
+                    secondaryIsWarning: false,
+                    secondaryLabel: nil,
                     label: "\(summary.agent.shortLabel) \(windowLabel)",
                     subtitle: sub,
                     isSecondaryWindow: false
@@ -85,56 +94,99 @@ struct GaugeEntry: Identifiable {
 }
 
 /// Reusable circular progress ring with centered brand icon.
+/// When `secondaryPercent` is provided, renders concentric dual rings:
+/// - Outer ring (大圈): weekly (7d) quota
+/// - Inner ring (小圈): 5h quota
 struct IconProgressRing: View {
     @Environment(\.colorScheme) private var colorScheme
 
     let agent: AgentKind
     let percent: Double
     var isWarning: Bool = false
+    var secondaryPercent: Double? = nil
+    var secondaryIsWarning: Bool = false
     var isSecondaryWindow: Bool = false
-    var diameter: CGFloat = 52
-    var lineWidth: CGFloat = 4.6
-    var iconSize: CGFloat = 18
+    var diameter: CGFloat = 56
+    var lineWidth: CGFloat = 4.2
+    var iconSize: CGFloat = 17
 
-    private var clamped: Double {
+    private var clampedInner: Double {
         min(max(percent, 0), 100)
     }
 
     var body: some View {
-        let colors = ThemePalette.ringColors(for: agent, isWarning: isWarning, isSecondaryWindow: isSecondaryWindow)
-        let trimEnd = clamped > 0 ? max(0.035, clamped / 100.0) : 0
+        let hasOuter = secondaryPercent != nil
+        let outerColors = ThemePalette.ringColors(for: agent, isWarning: secondaryIsWarning, isSecondaryWindow: true)
+        let innerColors = ThemePalette.ringColors(for: agent, isWarning: isWarning, isSecondaryWindow: isSecondaryWindow)
+        let innerTrim = clampedInner > 0 ? max(0.035, clampedInner / 100.0) : 0
+        let ringGap: CGFloat = max(2.2, lineWidth * 0.62)
+        let innerLineWidth: CGFloat = hasOuter ? max(2.4, lineWidth * 0.92) : lineWidth
+        let innerDiameter: CGFloat = hasOuter ? max(16, diameter - (lineWidth + innerLineWidth) - ringGap * 2) : diameter
+        let resolvedIconSize: CGFloat = hasOuter ? min(iconSize, innerDiameter * 0.42) : iconSize
 
         ZStack {
-            Circle()
-                .stroke(
-                    ThemePalette.ringTrack(colorScheme),
-                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
-                )
+            // Outer ring (大圈): Weekly (7d) quota
+            if let secPct = secondaryPercent {
+                let clampedOuter = min(max(secPct, 0), 100)
+                let outerTrim = clampedOuter > 0 ? max(0.035, clampedOuter / 100.0) : 0
 
-            if trimEnd > 0 {
                 Circle()
-                    .trim(from: 0, to: trimEnd)
                     .stroke(
-                        AngularGradient(
-                            gradient: Gradient(colors: colors + [colors[0]]),
-                            center: .center,
-                            startAngle: .degrees(0),
-                            endAngle: .degrees(360)
-                        ),
+                        ThemePalette.ringTrack(colorScheme).opacity(0.85),
                         style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                     )
-                    .rotationEffect(.degrees(-90))
-                    .shadow(color: colors[0].opacity(0.32), radius: 2.5)
+
+                if outerTrim > 0 {
+                    Circle()
+                        .trim(from: 0, to: outerTrim)
+                        .stroke(
+                            AngularGradient(
+                                gradient: Gradient(colors: outerColors + [outerColors[0]]),
+                                center: .center,
+                                startAngle: .degrees(0),
+                                endAngle: .degrees(360)
+                            ),
+                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                        .shadow(color: outerColors[0].opacity(0.28), radius: 2.2)
+                }
             }
 
-            AgentBrandIcon(agent: agent, size: iconSize)
-                .foregroundStyle(ThemePalette.primaryText(colorScheme))
+            // Inner ring (小圈): 5h quota (or full single ring when no weekly window exists)
+            ZStack {
+                Circle()
+                    .stroke(
+                        ThemePalette.ringTrack(colorScheme),
+                        style: StrokeStyle(lineWidth: innerLineWidth, lineCap: .round)
+                    )
+
+                if innerTrim > 0 {
+                    Circle()
+                        .trim(from: 0, to: innerTrim)
+                        .stroke(
+                            AngularGradient(
+                                gradient: Gradient(colors: innerColors + [innerColors[0]]),
+                                center: .center,
+                                startAngle: .degrees(0),
+                                endAngle: .degrees(360)
+                            ),
+                            style: StrokeStyle(lineWidth: innerLineWidth, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                        .shadow(color: innerColors[0].opacity(0.32), radius: 2.5)
+                }
+
+                AgentBrandIcon(agent: agent, size: resolvedIconSize)
+                    .foregroundStyle(ThemePalette.primaryText(colorScheme))
+            }
+            .frame(width: innerDiameter, height: innerDiameter)
         }
         .frame(width: diameter, height: diameter)
     }
 }
 
-/// Horizontal tile (Image #1 style): icon ring on top, large percentage, window name, countdown.
+/// Horizontal tile: concentric dual ring (outer = 7d, inner = 5h), bold 5h %, agent + 7d %, reset countdown.
 struct HorizontalGaugeTile: View {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -151,10 +203,12 @@ struct HorizontalGaugeTile: View {
                     agent: entry.agent,
                     percent: entry.percent,
                     isWarning: entry.isWarning,
+                    secondaryPercent: entry.secondaryPercent,
+                    secondaryIsWarning: entry.secondaryIsWarning,
                     isSecondaryWindow: entry.isSecondaryWindow,
-                    diameter: 50,
-                    lineWidth: 4.5,
-                    iconSize: 17
+                    diameter: 56,
+                    lineWidth: 4.1,
+                    iconSize: 16
                 )
                 .padding(.bottom, 3)
 
@@ -163,10 +217,29 @@ struct HorizontalGaugeTile: View {
                     .monospacedDigit()
                     .foregroundStyle(ThemePalette.percentColor(isWarning: entry.isWarning, scheme: colorScheme))
 
-                Text(entry.label)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(ThemePalette.primaryText(colorScheme).opacity(0.90))
+                if let secPct = entry.secondaryPercent {
+                    let secTag = entry.secondaryLabel ?? "7d"
+                    HStack(spacing: 3) {
+                        Text(entry.label)
+                            .foregroundStyle(ThemePalette.primaryText(colorScheme).opacity(0.92))
+                        Text("·")
+                            .foregroundStyle(ThemePalette.tertiaryText(colorScheme))
+                        Text(String(format: "%@ %.0f%%", secTag, secPct))
+                            .foregroundStyle(
+                                entry.secondaryIsWarning
+                                    ? ThemePalette.hotPink
+                                    : ThemePalette.skyBlue
+                            )
+                    }
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .monospacedDigit()
                     .lineLimit(1)
+                } else {
+                    Text(entry.label)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(ThemePalette.primaryText(colorScheme).opacity(0.90))
+                        .lineLimit(1)
+                }
 
                 Text(entry.subtitle)
                     .font(.system(size: 9.5, weight: .medium))
@@ -174,9 +247,9 @@ struct HorizontalGaugeTile: View {
                     .foregroundStyle(ThemePalette.secondaryText(colorScheme))
                     .lineLimit(1)
             }
-            .frame(minWidth: 78)
+            .frame(minWidth: 88)
             .padding(.vertical, 6)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 8)
             .background(
                 (isSelected || isHovered)
                     ? ThemePalette.selectedRowFill(colorScheme)
@@ -190,6 +263,7 @@ struct HorizontalGaugeTile: View {
                         lineWidth: 0.8
                     )
             )
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .scaleEffect(isHovered ? 1.03 : 1.0)
             .animation(.spring(response: 0.24, dampingFraction: 0.78), value: isHovered)
         }
@@ -198,7 +272,7 @@ struct HorizontalGaugeTile: View {
     }
 }
 
-/// Vertical dock row (Image #2 left rail style): compact ring + bold tabular percentage.
+/// Vertical dock row (Image #2 left rail style): compact concentric ring + bold tabular percentage.
 struct VerticalDockRow: View {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -224,6 +298,16 @@ struct VerticalDockRow: View {
         displayMode.isWarning(usedPercent: rawUsedPercent)
     }
 
+    private var secondaryPercent: Double? {
+        guard let sec = summary.rateLimitSecondary else { return nil }
+        return displayMode.displayPercent(usedPercent: sec.usedPercent)
+    }
+
+    private var secondaryIsWarning: Bool {
+        guard let sec = summary.rateLimitSecondary else { return false }
+        return displayMode.isWarning(usedPercent: sec.usedPercent)
+    }
+
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 8) {
@@ -231,9 +315,11 @@ struct VerticalDockRow: View {
                     agent: summary.agent,
                     percent: headlinePercent,
                     isWarning: isWarning,
-                    diameter: 34,
-                    lineWidth: 3.2,
-                    iconSize: 13
+                    secondaryPercent: secondaryPercent,
+                    secondaryIsWarning: secondaryIsWarning,
+                    diameter: 38,
+                    lineWidth: 2.9,
+                    iconSize: 12
                 )
 
                 Spacer(minLength: 2)

@@ -58,6 +58,12 @@ final class NativeDynamicIslandBridge {
         let rawUsed = activeSummary?.rateLimitPrimary?.usedPercent ?? activeSummary?.budgetUsedPercent ?? 0
         let activePct = Int(round(displayMode.displayPercent(usedPercent: rawUsed)))
         let activeWarn = displayMode.isWarning(usedPercent: rawUsed)
+        let activeSecPct: Int? = activeSummary?.rateLimitSecondary.map {
+            Int(round(displayMode.displayPercent(usedPercent: $0.usedPercent)))
+        }
+        let activeSecWarn = activeSummary?.rateLimitSecondary.map {
+            displayMode.isWarning(usedPercent: $0.usedPercent)
+        } ?? false
 
         let workspaceName: String = {
             if let ws = report?.activeSession?.workspace, !ws.isEmpty {
@@ -82,7 +88,10 @@ final class NativeDynamicIslandBridge {
                 subtitle: entry.subtitle,
                 percent: Int(round(min(max(entry.percent, 0), 100))),
                 isSecondary: entry.isSecondaryWindow,
-                isWarning: entry.isWarning
+                isWarning: entry.isWarning,
+                secondaryPercent: entry.secondaryPercent.map { Int(round(min(max($0, 0), 100))) },
+                secondaryIsWarning: entry.secondaryIsWarning,
+                secondaryLabel: entry.secondaryLabel
             )
         }
 
@@ -92,6 +101,8 @@ final class NativeDynamicIslandBridge {
             activeAgentRaw: activeAgent.rawValue,
             activePercent: activePct,
             activeIsWarning: activeWarn,
+            activeSecondaryPercent: activeSecPct,
+            activeSecondaryIsWarning: activeSecWarn,
             showsRemaining: displayMode == .remaining,
             demoMode: demoMode,
             gauges: Array(gauges)
