@@ -128,7 +128,34 @@ func launchInMacOSTerminal(app TerminalApp, shellCmd string) error {
 	return nil
 }
 
-// ensureHandoffFilePath resolves a writable path for the handoff Markdown file when opening a terminal.
+// ensureTempHandoffFilePath places temporary terminal handoff prompts inside NotchRelay's
+// cache directory (never polluting the user's git working tree).
+func ensureTempHandoffFilePath(bundle *model.HandoffBundle) (string, error) {
+	baseDir := strings.TrimSpace(os.Getenv("NOTCHRELAY_CACHE_DIR"))
+	if baseDir == "" {
+		if xdg := strings.TrimSpace(os.Getenv("XDG_CACHE_HOME")); xdg != "" {
+			baseDir = filepath.Join(xdg, "notchrelay")
+		} else if home, err := os.UserHomeDir(); err == nil && home != "" {
+			baseDir = filepath.Join(home, ".cache", "notchrelay")
+		} else {
+			baseDir = filepath.Join(os.TempDir(), "notchrelay")
+		}
+	}
+	dir := filepath.Join(baseDir, "handoffs")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	short := strings.TrimSpace(bundle.SessionID)
+	if len(short) > 8 {
+		short = short[:8]
+	}
+	if short == "" {
+		short = "latest"
+	}
+	return filepath.Join(dir, fmt.Sprintf("handoff-%s.md", short)), nil
+}
+
+// ensureHandoffFilePath resolves a writable path for the handoff Markdown file when explicitly requested.
 func ensureHandoffFilePath(bundle *model.HandoffBundle, explicitPath string) (string, error) {
 	if strings.TrimSpace(explicitPath) != "" {
 		return explicitPath, nil

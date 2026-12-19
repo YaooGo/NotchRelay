@@ -9,8 +9,12 @@ final class CoreBridge: ObservableObject {
 
     @Published var report: UsageReport?
     @Published var providers: [ProviderStatus] = []
+    @Published var recentSessions: [SessionMeta] = []
+    @Published var handoffPreview: HandoffBundle?
     @Published var isRefreshing = false
     @Published var isProbingProviders = false
+    @Published var isLoadingSessions = false
+    @Published var isDistillingPreview = false
     @Published var activeLoginAgent: AgentKind?
     @Published var loginAuthURL: URL?
     @Published var lastError: String?
@@ -43,6 +47,30 @@ final class CoreBridge: ObservableObject {
     }
 
     var onOpenConnections: (() -> Void)?
+    var onOpenHandoffStudio: ((AgentKind?, AgentKind?) -> Void)?
+
+    /// Suggests a 1-click relay when any active agent's 5h remaining quota drops to <= 15%
+    /// while another connected agent has >= 30% remaining.
+    var lowQuotaRelaySuggestion: (source: UsageSummary, target: UsageSummary)? {
+        let active = (report?.agents ?? []).filter(\.hasActiveQuota)
+        guard active.count >= 2 else { return nil }
+        let lowSource = active.first { summary in
+            let used = summary.rateLimitPrimary?.usedPercent ?? summary.budgetUsedPercent
+            return used >= 85.0
+        }
+        guard let source = lowSource else { return nil }
+        let bestTarget = active
+            .filter { $0.agent != source.agent }
+            .max { a, b in
+                let aRem = 100.0 - (a.rateLimitPrimary?.usedPercent ?? a.budgetUsedPercent)
+                let bRem = 100.0 - (b.rateLimitPrimary?.usedPercent ?? b.budgetUsedPercent)
+                return aRem < bRem
+            }
+        guard let target = bestTarget else { return nil }
+        let targetRem = 100.0 - (target.rateLimitPrimary?.usedPercent ?? target.budgetUsedPercent)
+        guard targetRem >= 30.0 else { return nil }
+        return (source, target)
+    }
 
     private var pollTimer: Timer?
     private var toastDismissTask: Task<Void, Never>?
@@ -391,13 +419,111 @@ final class CoreBridge: ObservableObject {
         }
     }
 
-    func triggerHandoff(from source: AgentKind?, to target: AgentKind?, openTerminalOverride: Bool? = nil) async {
+    func loadRecentSessions(agent: AgentKind? = nil, limit: Int = 18) async {
+        isLoadingSessions = true
+        defer { isLoadingSessions = false }
+
+        guard let binary = Self.resolveBinaryPath() else { return }
+        var args = ["ls", "--limit", "\(limit)", "--json"]
+        if let agent {
+            args += ["--agent", agent.rawValue]
+        }
+        if demoMode {
+            args.append("--demo")
+        }
+
+        do {
+            let output = try await Self.runProcess(executable: binary, arguments: args)
+            let decoded = try Formatters.makeJSONDecoder().decode([SessionMeta].self, from: output)
+            self.recentSessions = decoded
+        } catch {
+            self.recentSessions = []
+        }
+    }
+
+    func loadHandoffPreview(from source: AgentKind, to target: AgentKind, sessionID: String?, note: String) async {
+        isDistillingPreview = true
+        defer { isDistillingPreview = false }
+
+        if demoMode {
+            let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+            let noteBlock = trimmedNote.isEmpty ? "" : "\n## Priority Handoff Note from User\n> \(trimmedNote)\n"
+            let md = """
+            # NotchRelay Context Handoff (\(source.displayName) -> \(target.displayName))
+
+            ## 1. Session Metadata
+            - **Source Agent**: \(source.displayName) (`\(source.rawValue)`)
+            - **Session ID**: `\(sessionID ?? "demo-session")`
+            - **Workspace**: `~/projects/NotchRelay`
+            \(noteBlock)
+            ## 2. Active Task & Recent Requests
+            - **Current Focus**: Demo handoff bundle preview.
+
+            ## 5. Handoff Instruction
+            Continue directly from the current focus and workspace state above.
+            """
+            self.handoffPreview = HandoffBundle(
+                sourceAgent: source,
+                targetAgent: target,
+                sessionID: sessionID ?? "demo-session",
+                workspace: "~/projects/NotchRelay",
+                gitBranch: "main",
+                gitRecentCommits: nil,
+                gitStatus: nil,
+                gitDiffStat: nil,
+                goal: "Demo session",
+                currentFocus: "Demo handoff bundle preview.",
+                userNote: trimmedNote.isEmpty ? nil : trimmedNote,
+                touchedFiles: nil,
+                markdown: md,
+                generatedAt: Date()
+            )
+            return
+        }
+
+        guard let binary = Self.resolveBinaryPath() else {
+            self.handoffPreview = nil
+            return
+        }
+
+        var args = [
+            "handoff",
+            "--from", source.rawValue,
+            "--to", target.rawValue,
+            "--clipboard=false",
+            "--json"
+        ]
+        if let sessionID, !sessionID.isEmpty {
+            args += ["--session", sessionID]
+        }
+        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedNote.isEmpty {
+            args += ["--note", trimmedNote]
+        }
+
+        do {
+            let output = try await Self.runProcess(executable: binary, arguments: args)
+            let decoded = try Formatters.makeJSONDecoder().decode(HandoffJSONResponse.self, from: output)
+            self.handoffPreview = decoded.bundle
+        } catch {
+            self.handoffPreview = nil
+        }
+    }
+
+    func triggerHandoff(
+        from source: AgentKind?,
+        to target: AgentKind?,
+        sessionID: String? = nil,
+        note: String? = nil,
+        openTerminalOverride: Bool? = nil,
+        writeFile: Bool = false
+    ) async {
         let shouldOpenTerminal = (openTerminalOverride ?? launchInTerminal) && (target == .codex || target == .claude)
 
         if demoMode {
             let fromName = source?.displayName ?? report?.activeSession?.agent.displayName ?? "Antigravity"
             let toName = target?.displayName ?? "Clipboard"
-            let sample = """
+            let sample = handoffPreview?.markdown ?? """
             # NotchRelay Context Handoff (\(fromName) -> \(toName))
 
             ## Goal
@@ -428,6 +554,15 @@ final class CoreBridge: ObservableObject {
         if let target {
             args += ["--to", target.rawValue]
         }
+        if let sessionID, !sessionID.isEmpty {
+            args += ["--session", sessionID]
+        }
+        if let note = note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
+            args += ["--note", note]
+        }
+        if writeFile {
+            args.append("--write-file")
+        }
         if shouldOpenTerminal {
             args += ["--open-terminal", "--terminal", "auto"]
         }
@@ -435,7 +570,9 @@ final class CoreBridge: ObservableObject {
         do {
             _ = try await Self.runProcess(executable: binary, arguments: args)
             if shouldOpenTerminal, let target {
-                showToast("Launched \(target.shortLabel) in Terminal (+ copied)")
+                showToast("Launched \(target.shortLabel) in Terminal (+ copied to clipboard)")
+            } else if writeFile {
+                showToast("Wrote .notchrelay-handoff.md (+ copied to clipboard)")
             } else if let source, let target {
                 showToast("Copied \(source.shortLabel) → \(target.shortLabel) handoff")
             } else {

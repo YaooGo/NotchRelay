@@ -64,6 +64,7 @@ func TestDeliverClipboardFileAndLaunch(t *testing.T) {
 }
 
 func TestOpenTerminalCommandAndAppleScript(t *testing.T) {
+	t.Setenv("NOTCHRELAY_CACHE_DIR", t.TempDir())
 	ws := filepath.Join(t.TempDir(), "my 'quoted' project")
 	if err := os.MkdirAll(ws, 0o755); err != nil {
 		t.Fatal(err)
@@ -103,6 +104,10 @@ func TestOpenTerminalCommandAndAppleScript(t *testing.T) {
 	}
 	if _, err := os.Stat(res.WrittenFilePath); err != nil {
 		t.Fatalf("expected handoff file to exist at %q: %v", res.WrittenFilePath, err)
+	}
+	// Ensure OpenTerminal without WriteFile did NOT pollute the git workspace.
+	if _, err := os.Stat(filepath.Join(ws, DefaultHandoffFilename)); err == nil {
+		t.Fatalf("OpenTerminal without WriteFile should not write %s into workspace", DefaultHandoffFilename)
 	}
 
 	// Verify AppleScript escaping for both Terminal.app and iTerm2

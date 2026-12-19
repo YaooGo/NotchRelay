@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let bridge = CoreBridge()
     private let notchController = NotchWindowController()
     private let connectionsController = ConnectionsWindowController()
+    private let handoffStudioController = HandoffStudioController()
     private var statusItem: NSStatusItem?
     private var statusMenu: NSMenu?
     private var tuckMenuItem: NSMenuItem?
@@ -32,6 +33,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         bridge.onOpenConnections = { [weak self] in
             guard let self else { return }
             self.connectionsController.show(bridge: self.bridge, isFirstLaunch: false)
+        }
+        bridge.onOpenHandoffStudio = { [weak self] source, target in
+            guard let self else { return }
+            self.handoffStudioController.show(bridge: self.bridge, source: source, target: target)
         }
         notchController.attach(bridge: bridge)
         setupMenuBar()
@@ -165,6 +170,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(demoItem)
 
         menu.addItem(.separator())
+
+        let handoffStudioItem = NSMenuItem(title: "Context Handoff Studio…", action: #selector(openHandoffStudioAction), keyEquivalent: "k")
+        handoffStudioItem.target = self
+        menu.addItem(handoffStudioItem)
 
         let handoffItem = NSMenuItem(title: "Copy Active Handoff", action: #selector(copyActiveAction), keyEquivalent: "c")
         handoffItem.target = self
@@ -426,6 +435,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleDemoAction() {
         bridge.demoMode.toggle()
         bridge.showToast(bridge.demoMode ? "Demo mode enabled" : "Live local mode enabled")
+    }
+
+    @objc private func openHandoffStudioAction() {
+        handoffStudioController.show(bridge: bridge)
     }
 
     @objc private func copyActiveAction() {

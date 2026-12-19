@@ -374,8 +374,9 @@ func runHandoff(reg *adapter.Registry, args []string, stdout, stderr io.Writer) 
 	toFlag := fs.String("to", "", "Target agent (agy, codex, claude)")
 	sessionFlag := fs.String("session", "", "Source session ID or prefix; defaults to latest session")
 	workspaceFlag := fs.String("workspace", "", "Override workspace path for git status/diff enrichment")
-	maxTurnsFlag := fs.Int("max-turns", 6, "Max recent turns to include")
-	maxBytesFlag := fs.Int("max-bytes", 4096, "Max markdown payload bytes")
+	noteFlag := fs.String("note", "", "Optional high-priority instruction note appended for the next agent")
+	maxTurnsFlag := fs.Int("max-turns", 8, "Max recent high-signal turns to include")
+	maxBytesFlag := fs.Int("max-bytes", 6144, "Max markdown payload bytes")
 	noGitFlag := fs.Bool("no-git", false, "Skip git status and git diff enrichment")
 	clipboardFlag := fs.Bool("clipboard", true, "Copy handoff markdown to system clipboard")
 	writeFileFlag := fs.Bool("write-file", false, "Write .notchrelay-handoff.md into workspace")
@@ -446,6 +447,7 @@ func runHandoff(reg *adapter.Registry, args []string, stdout, stderr io.Writer) 
 		MaxBytes:          *maxBytesFlag,
 		IncludeGit:        !*noGitFlag,
 		WorkspaceOverride: *workspaceFlag,
+		UserNote:          *noteFlag,
 	})
 
 	deliveryRes, err := handoff.Deliver(bundle, handoff.DeliveryOptions{

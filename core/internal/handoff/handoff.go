@@ -54,7 +54,8 @@ func Deliver(bundle *model.HandoffBundle, opts DeliveryOptions) (*DeliveryResult
 		res.CopiedToClipboard = true
 	}
 
-	if opts.WriteFile || opts.FilePath != "" || opts.OpenTerminal {
+	var terminalPromptPath string
+	if opts.WriteFile || opts.FilePath != "" {
 		outPath, err := ensureHandoffFilePath(bundle, opts.FilePath)
 		if err != nil {
 			return res, fmt.Errorf("resolve handoff file path: %w", err)
@@ -63,10 +64,23 @@ func Deliver(bundle *model.HandoffBundle, opts DeliveryOptions) (*DeliveryResult
 			return res, fmt.Errorf("write handoff file %s: %w", outPath, err)
 		}
 		res.WrittenFilePath = outPath
+		terminalPromptPath = outPath
+	} else if opts.OpenTerminal {
+		// Write temporary prompt into NotchRelay's cache directory instead of the user's git
+		// workspace so `git status` stays completely clean.
+		tmpPath, err := ensureTempHandoffFilePath(bundle)
+		if err != nil {
+			return res, fmt.Errorf("resolve temp handoff file path: %w", err)
+		}
+		if err := os.WriteFile(tmpPath, []byte(bundle.Markdown), 0o600); err != nil {
+			return res, fmt.Errorf("write temp handoff file %s: %w", tmpPath, err)
+		}
+		res.WrittenFilePath = tmpPath
+		terminalPromptPath = tmpPath
 	}
 
 	if opts.OpenTerminal {
-		shellCmd, note := BuildTerminalShellCommand(bundle.TargetAgent, bundle.Workspace, res.WrittenFilePath)
+		shellCmd, note := BuildTerminalShellCommand(bundle.TargetAgent, bundle.Workspace, terminalPromptPath)
 		if note != "" {
 			res.Notes = append(res.Notes, note)
 		}

@@ -34,6 +34,45 @@ struct HandoffActionsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if let suggestion = bridge.lowQuotaRelaySuggestion, !compact {
+                let srcRem = max(0, 100.0 - (suggestion.source.rateLimitPrimary?.usedPercent ?? suggestion.source.budgetUsedPercent))
+                let dstRem = max(0, 100.0 - (suggestion.target.rateLimitPrimary?.usedPercent ?? suggestion.target.budgetUsedPercent))
+                Button {
+                    bridge.onOpenHandoffStudio?(suggestion.source.agent, suggestion.target.agent)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "bolt.horizontal.fill")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(ThemePalette.hotPink)
+                        Text(String(format: "%@ 5h low (%.0f%% left) · Continue in %@ (%.0f%%)", suggestion.source.agent.shortLabel, srcRem, suggestion.target.agent.shortLabel, dstRem))
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(ThemePalette.primaryText(colorScheme))
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(ThemePalette.hotPink)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(
+                        LinearGradient(
+                            colors: [ThemePalette.hotPink.opacity(0.18), ThemePalette.skyBlue.opacity(0.14)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        ),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(ThemePalette.hotPink.opacity(0.38), lineWidth: 0.7)
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .help("Open Context Handoff Studio to migrate your session with preview & notes")
+            }
+
             HStack(spacing: 6) {
                 Text("QUICK HANDOFF")
                     .font(.system(size: 8.5, weight: .bold, design: .rounded))
@@ -41,6 +80,25 @@ struct HandoffActionsView: View {
                     .tracking(0.9)
 
                 Spacer()
+
+                Button {
+                    bridge.onOpenHandoffStudio?(nil, nil)
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "list.bullet.rectangle")
+                            .font(.system(size: 8.5, weight: .semibold))
+                        Text("Studio")
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                    .foregroundStyle(ThemePalette.skyBlue)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(ThemePalette.skyBlue.opacity(0.14), in: Capsule())
+                    .overlay(Capsule().strokeBorder(ThemePalette.skyBlue.opacity(0.32), lineWidth: 0.6))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("Open Handoff Studio to pick a specific session, preview context & add a note (⌘K)")
 
                 modeToggle
             }
@@ -155,6 +213,7 @@ struct HandoffActionsView: View {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.7)
             )
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
         .help(supportsTerminal ? "Click to hand off · ⌥Click to toggle Terminal launch" : "Copy distilled handoff bundle to clipboard")

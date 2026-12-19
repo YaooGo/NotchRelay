@@ -241,6 +241,42 @@ struct ProvidersReport: Codable, Sendable {
     }
 }
 
+struct HandoffBundle: Codable, Sendable {
+    let sourceAgent: AgentKind
+    let targetAgent: AgentKind?
+    let sessionID: String
+    let workspace: String?
+    let gitBranch: String?
+    let gitRecentCommits: String?
+    let gitStatus: String?
+    let gitDiffStat: String?
+    let goal: String?
+    let currentFocus: String?
+    let userNote: String?
+    let touchedFiles: [String]?
+    let markdown: String
+    let generatedAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case workspace, goal, markdown
+        case sourceAgent = "source_agent"
+        case targetAgent = "target_agent"
+        case sessionID = "session_id"
+        case gitBranch = "git_branch"
+        case gitRecentCommits = "git_recent_commits"
+        case gitStatus = "git_status"
+        case gitDiffStat = "git_diff_stat"
+        case currentFocus = "current_focus"
+        case userNote = "user_note"
+        case touchedFiles = "touched_files"
+        case generatedAt = "generated_at"
+    }
+}
+
+struct HandoffJSONResponse: Codable, Sendable {
+    let bundle: HandoffBundle
+}
+
 struct UsageReport: Codable, Sendable {
     let schemaVersion: String
     let generatedAt: Date
@@ -302,6 +338,14 @@ enum Formatters {
             return components.suffix(2).joined(separator: "/")
         }
         return shortened
+    }
+
+    static func relativeAge(_ date: Date) -> String {
+        let secs = max(0, Int(-date.timeIntervalSinceNow))
+        if secs < 60 { return "just now" }
+        if secs < 3600 { return "\(secs / 60)m ago" }
+        if secs < 86400 { return "\(secs / 3600)h ago" }
+        return "\(secs / 86400)d ago"
     }
 
     static func makeJSONDecoder() -> JSONDecoder {
