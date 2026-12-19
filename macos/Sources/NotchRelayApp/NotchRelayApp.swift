@@ -317,11 +317,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func syncNativeDynamicIsland() {
         guard NativeDynamicIslandBridge.shared.isSupported else { return }
-        // Keep the native Dynamic Island Live Activity continuously alive whenever NotchRelay
-        // isn't tucked into the menu bar (matching NetEase Cloud Music). Destroying and
-        // re-requesting the Live Activity on every open/close caused focus flicker and a
-        // 140ms+ hitch when retracting the droplet back into the island.
-        if !notchController.isTuckedInMenuBar {
+        // End the native Dynamic Island Live Activity while the large floating HUD is open
+        // so the expanded Dynamic Island popover never overlaps the Horizontal Glass Card.
+        // While pulling back into the island, defer re-creating the Live Activity until the
+        // 120Hz droplet finishes so the retraction stays completely hitch-free.
+        if notchController.layoutMode == .dynamicIsland && !notchController.isTuckedInMenuBar {
+            guard notchController.dropletTransition != .pullingToIsland else { return }
             NativeDynamicIslandBridge.shared.sync(
                 report: bridge.report,
                 windowDuration: bridge.windowDuration,
