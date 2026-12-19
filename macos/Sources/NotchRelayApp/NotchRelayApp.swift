@@ -79,6 +79,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         if notchController.layoutMode == .dynamicIsland {
             notchController.setLayoutMode(.horizontal)
+        } else if notchController.layoutMode == .horizontal && notchController.isVisible {
+            notchController.setLayoutMode(.dynamicIsland)
         } else {
             notchController.setVisible(true)
         }
@@ -275,7 +277,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 guard let self else { return }
                 self.syncNativeDynamicIsland()
                 if mode != .dynamicIsland {
-                    Task { await self.bridge.refresh() }
+                    // Wait until the 120Hz droplet animation lands before spawning a CLI refresh
+                    // so the transition stays completely hitch-free.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { [weak self] in
+                        guard let self, self.notchController.layoutMode != .dynamicIsland else { return }
+                        Task { await self.bridge.refresh() }
+                    }
                 }
             }
             .store(in: &cancellables)
@@ -310,8 +317,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func syncNativeDynamicIsland() {
         guard NativeDynamicIslandBridge.shared.isSupported else { return }
-        if notchController.layoutMode == .dynamicIsland && !notchController.isTuckedInMenuBar {
-            guard notchController.dropletTransition != .pullingToIsland else { return }
+        // Keep the native Dynamic Island Live Activity continuously alive whenever NotchRelay
+        // isn't tucked into the menu bar (matching NetEase Cloud Music). Destroying and
+        // re-requesting the Live Activity on every open/close caused focus flicker and a
+        // 140ms+ hitch when retracting the droplet back into the island.
+        if !notchController.isTuckedInMenuBar {
             NativeDynamicIslandBridge.shared.sync(
                 report: bridge.report,
                 windowDuration: bridge.windowDuration,

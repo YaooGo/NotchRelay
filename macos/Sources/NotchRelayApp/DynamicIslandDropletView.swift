@@ -86,10 +86,10 @@ struct LiquidDropletMorphLayer: View {
 
         // Visible during the entire liquid transition (ooze out -> meniscus pinch -> dissolve into glass).
         let liquidOpacity: Double = {
-            if p <= 0.004 || p >= 0.97 { return 0 }
-            let fadeIn = min(p / 0.08, 1.0)
-            let fadeOut = p > 0.60 ? max(0, 1.0 - (p - 0.60) / 0.35) : 1.0
-            return Double(fadeIn * fadeOut) * 0.96
+            if p <= 0.004 || p >= 0.94 { return 0 }
+            let fadeIn = min(p / 0.10, 1.0)
+            let fadeOut = p > 0.52 ? max(0, 1.0 - (p - 0.52) / 0.40) : 1.0
+            return Double(fadeIn * fadeOut) * 0.95
         }()
 
         if liquidOpacity > 0.005 {
@@ -186,8 +186,8 @@ struct LiquidDropletMorphLayer: View {
                     // Crisp GPU metaball merge: blur + alphaThreshold fuses overlapping blobs
                     // into smooth concave liquid shoulders with zero sharp corners.
                     ctx.drawLayer { layer in
-                        layer.addFilter(.alphaThreshold(min: 0.48, color: .white))
-                        layer.addFilter(.blur(radius: 16))
+                        layer.addFilter(.alphaThreshold(min: 0.45, color: .white))
+                        layer.addFilter(.blur(radius: 12))
 
                         layer.fill(
                             Path(roundedRect: anchorRect, cornerRadius: anchorH / 2.0),

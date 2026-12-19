@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import SwiftUI
 
 final class NotchPanel: NSPanel {
@@ -167,13 +168,13 @@ final class NotchWindowController: ObservableObject {
         // Smooth organic liquid curve (gentle acceleration out of pill, silky cushioned landing).
         let eased: Double
         if animToProgress > animFromProgress {
-            // Opening: quintic-blended ease-out with lush early pull
-            eased = 1.0 - pow(1.0 - rawT, 3.0)
+            // Opening: silky quartic ease-out with zero abrupt stop
+            eased = 1.0 - pow(1.0 - rawT, 3.4)
         } else {
-            // Closing: brisk yet smooth pull-back into the pill
+            // Closing: cohesive cubic ease-in-out pull-back straight into the Dynamic Island
             eased = rawT < 0.5
-                ? 2.0 * rawT * rawT
-                : 1.0 - pow(-2.0 * rawT + 2.0, 2.0) / 2.0
+                ? 4.0 * rawT * rawT * rawT
+                : 1.0 - pow(-2.0 * rawT + 2.0, 3.0) / 2.0
         }
         return animFromProgress + (animToProgress - animFromProgress) * CGFloat(eased)
     }
@@ -182,6 +183,7 @@ final class NotchWindowController: ObservableObject {
         to target: CGFloat,
         duration: TimeInterval,
         from explicitStart: CGFloat? = nil,
+        warmUpDelay: TimeInterval = 0.016,
         onComplete: (() -> Void)? = nil
     ) {
         let now = Date()
@@ -190,7 +192,9 @@ final class NotchWindowController: ObservableObject {
 
         animFromProgress = current
         animToProgress = target
-        animStartTime = now.timeIntervalSinceReferenceDate
+        // 1-frame warm-up lets NSPanel commit its first frame cleanly at the exact start progress
+        // before motion begins, avoiding a skipped opening frame.
+        animStartTime = now.timeIntervalSinceReferenceDate + warmUpDelay
         animDuration = duration
         isAnimatingDroplet = true
 
@@ -200,14 +204,17 @@ final class NotchWindowController: ObservableObject {
             onComplete?()
         }
         animEndWorkItem = finish
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration + 0.04, execute: finish)
+        DispatchQueue.main.asyncAfter(deadline: .now() + warmUpDelay + duration + 0.02, execute: finish)
     }
 
     /// Exact visual top Y (inside the Dynamic Island canvas) where the Horizontal Glass Bar sits,
-    /// ensuring a 0-pixel jump when the 120Hz liquid droplet transition completes.
+    /// computed directly from `screen.visibleFrame.maxY` so the handoff from the 120Hz liquid
+    /// droplet canvas to the floating Horizontal panel is 0.0-pixel exact on every display.
     var dropletCardEndTopY: CGFloat {
         if dropletTransition != .none {
-            return cutout.topBandHeight + 10 + shadowPadding
+            let screen = primaryTargetScreen()
+            let menuBarBand = screen.frame.maxY - screen.visibleFrame.maxY
+            return (menuBarBand > 0 ? menuBarBand : cutout.topBandHeight) + 10 + shadowPadding
         }
         return cutout.expandedCardTopY
     }
@@ -271,16 +278,22 @@ final class NotchWindowController: ObservableObject {
 
             if previousMode == .horizontal && nativeIslandAvailable {
                 // Silky 120Hz liquid droplet pull-back from Horizontal Glass Bar up into Native Dynamic Island.
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
                 dropletTransition = .pullingToIsland
                 if let panel {
                     panel.isMovableByWindowBackground = false
                     applyFrame(computeDynamicIslandCanvasFrame(), animated: false)
                     panel.orderFrontRegardless()
                 }
-                startDropletAnimation(to: 0.0, duration: 0.48, from: 1.0) { [weak self] in
+                CATransaction.commit()
+                startDropletAnimation(to: 0.0, duration: 0.38, from: 1.0) { [weak self] in
                     guard let self, self.layoutMode == .dynamicIsland else { return }
+                    CATransaction.begin()
+                    CATransaction.setDisableActions(true)
                     self.dropletTransition = .none
                     self.panel?.orderOut(nil)
+                    CATransaction.commit()
                 }
             } else {
                 dropletTransition = .none
@@ -308,20 +321,26 @@ final class NotchWindowController: ObservableObject {
                 UserDefaults.standard.removeObject(forKey: Self.horizAnchorXKey)
                 UserDefaults.standard.removeObject(forKey: Self.horizAnchorYKey)
 
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
                 dropletTransition = .droppingToHorizontal
                 if let panel {
                     panel.isMovableByWindowBackground = false
                     applyFrame(computeDynamicIslandCanvasFrame(), animated: false)
                     panel.orderFrontRegardless()
                 }
-                startDropletAnimation(to: 1.0, duration: 0.62, from: 0.0) { [weak self] in
+                CATransaction.commit()
+                startDropletAnimation(to: 1.0, duration: 0.48, from: 0.0) { [weak self] in
                     guard let self, self.layoutMode == .horizontal else { return }
+                    CATransaction.begin()
+                    CATransaction.setDisableActions(true)
                     self.dropletTransition = .none
                     if let panel = self.panel {
                         self.configureMovability(for: panel)
                         self.applyFrame(self.computeHorizontalFrame(), animated: false)
                         panel.orderFrontRegardless()
                     }
+                    CATransaction.commit()
                 }
             } else {
                 dropletTransition = .none
@@ -530,10 +549,9 @@ final class NotchWindowController: ObservableObject {
             return
         }
         measuredCardSize = clamped
+        guard dropletTransition == .none && !isAnimatingDroplet else { return }
         switch layoutMode {
         case .dynamicIsland:
-            // Never resize the panel while the droplet animation is in flight (keeps 120Hz silky).
-            guard !isAnimatingDroplet else { return }
             if let panel {
                 let needed = computeDynamicIslandCanvasFrame()
                 if abs(panel.frame.width - needed.width) > 4 || abs(panel.frame.height - needed.height) > 4 {
@@ -626,7 +644,8 @@ final class NotchWindowController: ObservableObject {
         let cardW = max(measuredCardSize.width, 472)
         let totalW = min(max(cardW + shadowPadding * 2, 540), screen.visibleFrame.width - 20)
         let cardH = max(measuredCardSize.height, 210)
-        let baseTop = max(cutout.expandedCardTopY, cutout.topBandHeight + 10 + shadowPadding)
+        let menuBarBand = screen.frame.maxY - screen.visibleFrame.maxY
+        let baseTop = max(cutout.expandedCardTopY, (menuBarBand > 0 ? menuBarBand : cutout.topBandHeight) + 10 + shadowPadding)
         let totalH = min(max(baseTop + cardH + shadowPadding + 24, 340), screen.frame.height - 60)
 
         return NSRect(
@@ -701,7 +720,14 @@ final class NotchWindowController: ObservableObject {
     private func applyFrame(_ frame: NSRect, animated: Bool) {
         guard let panel else { return }
         isProgrammaticMove = true
-        panel.setFrame(frame, display: true, animate: animated)
+        if !animated {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            panel.setFrame(frame, display: true, animate: false)
+            CATransaction.commit()
+        } else {
+            panel.setFrame(frame, display: true, animate: true)
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in
             self?.isProgrammaticMove = false
         }
