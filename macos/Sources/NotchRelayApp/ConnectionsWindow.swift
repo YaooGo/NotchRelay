@@ -165,6 +165,7 @@ struct ConnectionsOnboardingView: View {
                         .padding(.vertical, 5)
                         .background(ThemePalette.chipFill(colorScheme), in: Capsule())
                         .overlay(Capsule().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.7))
+                        .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     .disabled(bridge.isProbingProviders)
@@ -179,6 +180,7 @@ struct ConnectionsOnboardingView: View {
                             .frame(width: 24, height: 24)
                             .background(ThemePalette.chipFill(colorScheme), in: Circle())
                             .overlay(Circle().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.6))
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .help("Close")
@@ -242,6 +244,7 @@ struct ConnectionsOnboardingView: View {
                                             : AnyShapeStyle(Color.clear),
                                         in: Capsule()
                                     )
+                                    .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
                         }

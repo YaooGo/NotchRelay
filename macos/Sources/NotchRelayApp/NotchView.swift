@@ -669,6 +669,7 @@ struct NotchView: View {
                             selected ? ThemePalette.skyBlue : Color.clear,
                             in: Capsule()
                         )
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
@@ -700,6 +701,7 @@ struct NotchView: View {
                                 : LinearGradient(colors: [.clear, .clear], startPoint: .leading, endPoint: .trailing),
                             in: Capsule()
                         )
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .help("Layout: \(mode.title)")
@@ -728,6 +730,7 @@ struct NotchView: View {
                 .overlay(
                     Circle().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.6)
                 )
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .help(help)
