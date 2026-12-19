@@ -39,7 +39,8 @@ final class NativeDynamicIslandBridge {
         report: UsageReport?,
         windowDuration: String,
         demoMode: Bool,
-        displayMode: QuotaDisplayMode = .remaining
+        displayMode: QuotaDisplayMode = .remaining,
+        skyHour: Double = CircadianSkyPalette.currentLocalHour()
     ) {
         #if NOTCHRELAY_NATIVE_ISLAND
         guard #available(macOS 27.3, *) else { return }
@@ -105,6 +106,7 @@ final class NativeDynamicIslandBridge {
             activeSecondaryIsWarning: activeSecWarn,
             showsRemaining: displayMode == .remaining,
             demoMode: demoMode,
+            skyHour: (skyHour * 4.0).rounded() / 4.0,
             gauges: Array(gauges)
         )
 

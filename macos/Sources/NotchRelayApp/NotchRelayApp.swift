@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var launchTerminalMenuItem: NSMenuItem?
     private var showRemainingMenuItem: NSMenuItem?
     private var layoutMenuItems: [HUDLayoutMode: NSMenuItem] = [:]
+    private var skyMenuItems: [CircadianPreset: NSMenuItem] = [:]
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -99,6 +100,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         showRemainingItem.target = self
         menu.addItem(showRemainingItem)
         self.showRemainingMenuItem = showRemainingItem
+
+        // Circadian Sky Atmosphere Submenu
+        let skyRootItem = NSMenuItem(title: "Sky Atmosphere", action: nil, keyEquivalent: "")
+        let skySubmenu = NSMenu(title: "Sky Atmosphere")
+        for preset in CircadianPreset.allCases {
+            let item = NSMenuItem(title: preset.menuTitle, action: #selector(selectSkyPresetAction(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = preset.rawValue
+            skySubmenu.addItem(item)
+            skyMenuItems[preset] = item
+        }
+        skyRootItem.submenu = skySubmenu
+        menu.addItem(skyRootItem)
 
         menu.addItem(.separator())
 
@@ -204,6 +218,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             .store(in: &cancellables)
 
+        CircadianSkyManager.shared.$preset
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.syncNativeDynamicIsland()
+            }
+            .store(in: &cancellables)
+
+        CircadianSkyManager.shared.$currentHour
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.syncNativeDynamicIsland()
+            }
+            .store(in: &cancellables)
+
         notchController.$layoutMode
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
@@ -228,7 +256,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 report: bridge.report,
                 windowDuration: bridge.windowDuration,
                 demoMode: bridge.demoMode,
-                displayMode: bridge.quotaDisplayMode
+                displayMode: bridge.quotaDisplayMode,
+                skyHour: CircadianSkyManager.shared.activeHour
             )
         } else {
             NativeDynamicIslandBridge.shared.end()
@@ -294,6 +323,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for (mode, item) in layoutMenuItems {
             item.state = (notchController.layoutMode == mode) ? .on : .off
         }
+        for (preset, item) in skyMenuItems {
+            item.state = (CircadianSkyManager.shared.preset == preset) ? .on : .off
+        }
+    }
+
+    @objc private func selectSkyPresetAction(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let preset = CircadianPreset(rawValue: raw) else { return }
+        CircadianSkyManager.shared.preset = preset
+        bridge.showToast("Sky: \(preset.menuTitle)")
     }
 
     @objc private func openConnectionsAction() {

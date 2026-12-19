@@ -131,23 +131,74 @@ struct NotchRelayLiveActivityWidget: Widget {
         return "\(modeLabel) · \(ws)"
     }
 
-    /// Borderless FluxEdit-inspired fluted frosted glass (长虹磨砂玻璃) light stage:
+    /// Real-sun circadian sky palette for the Dynamic Island's borderless fluted-glass stage.
+    private struct IslandSkyColors {
+        let zenith: Color
+        let midSky: Color
+        let horizonSun: Color
+        let sunX: Double
+    }
+
+    private func islandSky(for rawHour: Double) -> IslandSkyColors {
+        struct Stop {
+            let h: Double
+            let z: (Double, Double, Double)
+            let m: (Double, Double, Double)
+            let s: (Double, Double, Double)
+            let x: Double
+        }
+        let stops: [Stop] = [
+            Stop(h: 0.0,   z: (18, 44, 122),  m: (12, 112, 178), s: (118, 92, 196),  x: 0.50),
+            Stop(h: 5.5,   z: (42, 98, 186),  m: (92, 168, 224), s: (255, 132, 44),  x: 0.28),
+            Stop(h: 7.5,   z: (58, 158, 226), m: (132, 206, 244), s: (255, 164, 56), x: 0.34),
+            Stop(h: 10.0,  z: (16, 152, 214), m: (108, 212, 252), s: (255, 222, 142), x: 0.44),
+            Stop(h: 12.5,  z: (5, 147, 198),  m: (96, 214, 255), s: (216, 244, 255), x: 0.50),
+            Stop(h: 15.5,  z: (24, 138, 214), m: (116, 198, 242), s: (255, 192, 78), x: 0.62),
+            Stop(h: 18.25, z: (26, 78, 192),  m: (68, 136, 222), s: (255, 116, 34),  x: 0.66),
+            Stop(h: 20.5,  z: (20, 50, 136),  m: (18, 108, 178), s: (182, 86, 146),  x: 0.54),
+            Stop(h: 24.0,  z: (18, 44, 122),  m: (12, 112, 178), s: (118, 92, 196),  x: 0.50),
+        ]
+        let mod = rawHour.truncatingRemainder(dividingBy: 24.0)
+        let hr = mod < 0 ? mod + 24.0 : mod
+        func lerpC(_ a: (Double, Double, Double), _ b: (Double, Double, Double), _ t: Double) -> Color {
+            Color(
+                red: (a.0 + (b.0 - a.0) * t) / 255.0,
+                green: (a.1 + (b.1 - a.1) * t) / 255.0,
+                blue: (a.2 + (b.2 - a.2) * t) / 255.0
+            )
+        }
+        for i in 0..<(stops.count - 1) {
+            let s0 = stops[i]
+            let s1 = stops[i + 1]
+            if hr >= s0.h && hr <= s1.h {
+                let t = (hr - s0.h) / max(0.001, s1.h - s0.h)
+                return IslandSkyColors(
+                    zenith: lerpC(s0.z, s1.z, t),
+                    midSky: lerpC(s0.m, s1.m, t),
+                    horizonSun: lerpC(s0.s, s1.s, t),
+                    sunX: s0.x + (s1.x - s0.x) * t
+                )
+            }
+        }
+        return IslandSkyColors(zenith: deepCobalt, midSky: skyBlue, horizonSun: warmPeach, sunX: 0.5)
+    }
+
+    /// Borderless FluxEdit-inspired fluted frosted glass (长虹磨砂玻璃) light stage synced to real local sun:
     /// Zero inner boxes or borders — pure `#000000` top & side edges dissolve seamlessly into
-    /// luminous cobalt -> sky-blue light curtains, a warm peach/coral floor aura, and soft
-    /// diffused vertical fluted glass ribs.
+    /// real-sun time-of-day sky curtains (sunrise orange -> noon sky blue -> sunset orange -> night sapphire).
     private func seamlessFlutedStage(state: NotchRelayIslandAttributes.ContentState) -> some View {
         let visibleGauges = Array(state.gauges.prefix(3))
+        let sky = islandSky(for: state.skyHour)
 
         return ZStack {
             // Borderless ambient light + soft fluted frosted glass refraction (ZERO inner box/border)
             ZStack {
-                // 1. Deep cobalt -> sky-blue luminous field rising smoothly from below
+                // 1. Time-of-day sky luminous field rising smoothly from below
                 RadialGradient(
                     stops: [
-                        .init(color: skyGlow.opacity(0.62), location: 0.0),
-                        .init(color: skyBlue.opacity(0.56), location: 0.28),
-                        .init(color: deepCobalt.opacity(0.46), location: 0.62),
-                        .init(color: deepCobalt.opacity(0.12), location: 0.86),
+                        .init(color: sky.midSky.opacity(0.62), location: 0.0),
+                        .init(color: sky.zenith.opacity(0.52), location: 0.42),
+                        .init(color: sky.zenith.opacity(0.14), location: 0.82),
                         .init(color: Color.clear, location: 1.0)
                     ],
                     center: UnitPoint(x: 0.5, y: 0.88),
@@ -155,20 +206,20 @@ struct NotchRelayLiveActivityWidget: Widget {
                     endRadius: 215
                 )
 
-                // 2. Warm apricot-peach + soft rose center floor spotlight (Image #2 bottom glow)
+                // 2. Real-sun horizon glow (sunrise tangerine -> noon sunlit -> sunset orange -> night moonlight)
                 RadialGradient(
                     stops: [
-                        .init(color: warmPeach.opacity(0.64), location: 0.0),
-                        .init(color: warmPeach.opacity(0.36), location: 0.34),
-                        .init(color: hotPink.opacity(0.20), location: 0.62),
+                        .init(color: sky.horizonSun.opacity(0.68), location: 0.0),
+                        .init(color: sky.horizonSun.opacity(0.36), location: 0.36),
+                        .init(color: sky.midSky.opacity(0.18), location: 0.68),
                         .init(color: Color.clear, location: 1.0)
                     ],
-                    center: UnitPoint(x: 0.5, y: 1.12),
+                    center: UnitPoint(x: sky.sunX, y: 1.12),
                     startRadius: 2,
-                    endRadius: 122
+                    endRadius: 132
                 )
 
-                // 3. Soft vertical fluted frosted glass ribs (长虹磨砂玻璃) catching the blue & peach light
+                // 3. Soft vertical fluted frosted glass ribs (长虹磨砂玻璃) refracting the sky & sun light
                 GeometryReader { geo in
                     let ribCount = 46
                     HStack(spacing: 0) {
@@ -179,7 +230,7 @@ struct NotchRelayLiveActivityWidget: Widget {
                                 stops: [
                                     .init(color: Color.black.opacity(0.16 * falloff), location: 0.0),
                                     .init(color: Color.clear, location: 0.22),
-                                    .init(color: skyGlow.opacity(0.20 * falloff), location: 0.52),
+                                    .init(color: sky.midSky.opacity(0.22 * falloff), location: 0.52),
                                     .init(color: iceWhite.opacity(0.14 * falloff), location: 0.68),
                                     .init(color: Color.black.opacity(0.14 * falloff), location: 1.0)
                                 ],
@@ -197,7 +248,7 @@ struct NotchRelayLiveActivityWidget: Widget {
                 RadialGradient(
                     colors: [
                         iceWhite.opacity(0.14),
-                        skyGlow.opacity(0.08),
+                        sky.midSky.opacity(0.08),
                         Color.clear
                     ],
                     center: UnitPoint(x: 0.5, y: 0.72),

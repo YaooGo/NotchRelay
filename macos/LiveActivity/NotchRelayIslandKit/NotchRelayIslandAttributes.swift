@@ -53,6 +53,7 @@ public struct NotchRelayIslandAttributes: ActivityAttributes, Sendable {
         public var activeSecondaryIsWarning: Bool
         public var showsRemaining: Bool
         public var demoMode: Bool
+        public var skyHour: Double
         public var gauges: [NotchRelayIslandGauge]
 
         public init(
@@ -65,6 +66,7 @@ public struct NotchRelayIslandAttributes: ActivityAttributes, Sendable {
             activeSecondaryIsWarning: Bool = false,
             showsRemaining: Bool = true,
             demoMode: Bool,
+            skyHour: Double = 18.25,
             gauges: [NotchRelayIslandGauge]
         ) {
             self.windowLabel = windowLabel
@@ -76,6 +78,7 @@ public struct NotchRelayIslandAttributes: ActivityAttributes, Sendable {
             self.activeSecondaryIsWarning = activeSecondaryIsWarning
             self.showsRemaining = showsRemaining
             self.demoMode = demoMode
+            self.skyHour = skyHour
             self.gauges = gauges
         }
     }

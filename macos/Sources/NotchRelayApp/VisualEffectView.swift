@@ -77,21 +77,27 @@ struct VisualEffectView: NSViewRepresentable {
     }
 }
 
-/// Airy Apple Liquid Glass surface:
-/// - Real-time optical refraction (`NSGlassEffectView` on macOS 26+ / `.popover` vibrancy on macOS 14–15)
-/// - Whisper-light Sky Blue (#0593C6) & Hot Pink (#D83995) chromatic wash
-/// - Ice White (#FCFFFF) specular liquid rim highlight that keeps the surface luminous and feather-light
+/// Airy Apple Liquid Glass surface with live Circadian Fluted-Glass Sky:
+/// - Real-time creamy macOS behind-window frosted blur + native `NSGlassEffectView` lens
+/// - Smoothly transitions across local time of day (Morning sunrise orange -> Noon clear azure ->
+///   Afternoon golden warmth -> Sunset tangerine-cobalt -> Night sapphire moonlight)
+/// - Delicate, softly diffused vertical fluted glass ribs (淡长虹磨砂质感) with zero hard inner borders
 struct LiquidGlassSurface: View {
     @Environment(\.colorScheme) private var colorScheme
+    @ObservedObject private var skyManager = CircadianSkyManager.shared
 
     var cornerRadius: CGFloat = 28
     var highlightStrength: Double = 1.0
 
     var body: some View {
         let isDark = colorScheme == .dark
+        let sky = skyManager.palette
+        let zenithColor = sky.zenith.color
+        let midColor = sky.midSky.color
+        let sunColor = sky.horizonSun.color
         let glassTint = isDark
-            ? ThemePalette.nsIceWhite.withAlphaComponent(0.08)
-            : ThemePalette.nsIceWhite.withAlphaComponent(0.24)
+            ? ThemePalette.nsIceWhite.withAlphaComponent(0.06)
+            : ThemePalette.nsIceWhite.withAlphaComponent(0.18)
 
         ZStack {
             // Layer 1: Creamy behind-window frosted Gaussian blur (true macOS 毛玻璃 diffusion)
@@ -110,57 +116,133 @@ struct LiquidGlassSurface: View {
                 preferNativeLiquidGlass: true,
                 tintColor: glassTint
             )
-            .opacity(isDark ? 0.58 : 0.65)
+            .opacity(isDark ? 0.55 : 0.62)
 
-            // Layer 3: Silky satin frosted diffusion veil
+            // Layer 3: Silky satin frosted base veil
             LinearGradient(
                 colors: isDark
                     ? [
-                        ThemePalette.iceWhite.opacity(0.15),
-                        ThemePalette.iceWhite.opacity(0.06),
-                        ThemePalette.iceWhite.opacity(0.09)
+                        Color.black.opacity(0.28),
+                        ThemePalette.iceWhite.opacity(0.04),
+                        ThemePalette.iceWhite.opacity(0.06)
                     ]
                     : [
-                        ThemePalette.iceWhite.opacity(0.46),
-                        ThemePalette.iceWhite.opacity(0.26),
-                        ThemePalette.iceWhite.opacity(0.32)
+                        ThemePalette.iceWhite.opacity(0.42),
+                        ThemePalette.iceWhite.opacity(0.24),
+                        ThemePalette.iceWhite.opacity(0.28)
                     ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+                startPoint: .top,
+                endPoint: .bottom
             )
 
-            // Delicate Sky Blue (#0593C6) top-left liquid refraction tint.
-            RadialGradient(
-                colors: [
-                    ThemePalette.skyBlue.opacity(isDark ? 0.19 : 0.12),
-                    Color.clear
-                ],
-                center: .topLeading,
-                startRadius: 4,
-                endRadius: 240
-            )
+            // Layer 4: Real-sun Circadian Sky & Horizon Glow (rich enough on Light glass, luminous on Dark)
+            ZStack {
+                // Upper sky dome
+                LinearGradient(
+                    colors: [
+                        zenithColor.opacity(isDark ? 0.34 : 0.24),
+                        midColor.opacity(isDark ? 0.22 : 0.16),
+                        Color.clear
+                    ],
+                    startPoint: .top,
+                    endPoint: UnitPoint(x: 0.5, y: 0.68)
+                )
 
-            // Delicate Hot Pink (#D83995) bottom-right prismatic tint.
-            RadialGradient(
-                colors: [
-                    ThemePalette.hotPink.opacity(isDark ? 0.14 : 0.08),
-                    Color.clear
-                ],
-                center: .bottomTrailing,
-                startRadius: 4,
-                endRadius: 220
-            )
+                // Mid-sky luminous bloom
+                RadialGradient(
+                    stops: [
+                        .init(color: midColor.opacity(isDark ? 0.36 : 0.30), location: 0.0),
+                        .init(color: zenithColor.opacity(isDark ? 0.22 : 0.18), location: 0.52),
+                        .init(color: Color.clear, location: 1.0)
+                    ],
+                    center: UnitPoint(x: 1.0 - sky.sunX * 0.45, y: 0.36),
+                    startRadius: 6,
+                    endRadius: 270
+                )
+
+                // Real sun horizon glow (warm sunrise tangerine in morning, bright zenith at noon,
+                // vivid sunset orange in evening, calm moonlight at night)
+                RadialGradient(
+                    stops: [
+                        .init(color: sunColor.opacity(isDark ? 0.42 : 0.48), location: 0.0),
+                        .init(color: sunColor.opacity(isDark ? 0.22 : 0.24), location: 0.45),
+                        .init(color: Color.clear, location: 1.0)
+                    ],
+                    center: UnitPoint(x: sky.sunX, y: 1.06),
+                    startRadius: 4,
+                    endRadius: 225
+                )
+
+                // Delicate fluted frosted glass ribs (淡长虹磨砂折射纹理)
+                GeometryReader { geo in
+                    let ribCount = 42
+                    HStack(spacing: 0) {
+                        ForEach(0..<ribCount, id: \.self) { idx in
+                            let centerDist = abs(Double(idx) - Double(ribCount - 1) / 2.0) / (Double(ribCount) / 2.0)
+                            let falloff = pow(max(0, 1.0 - centerDist), 1.15)
+                            LinearGradient(
+                                stops: isDark
+                                    ? [
+                                        .init(color: Color.black.opacity(0.10 * falloff), location: 0.0),
+                                        .init(color: Color.clear, location: 0.25),
+                                        .init(color: ThemePalette.iceWhite.opacity(0.10 * falloff), location: 0.55),
+                                        .init(color: sunColor.opacity(0.07 * falloff), location: 0.72),
+                                        .init(color: Color.black.opacity(0.08 * falloff), location: 1.0)
+                                    ]
+                                    : [
+                                        .init(color: zenithColor.opacity(0.06 * falloff), location: 0.0),
+                                        .init(color: Color.clear, location: 0.25),
+                                        .init(color: ThemePalette.iceWhite.opacity(0.24 * falloff), location: 0.55),
+                                        .init(color: sunColor.opacity(0.09 * falloff), location: 0.76),
+                                        .init(color: Color.clear, location: 1.0)
+                                    ],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        }
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .blur(radius: 0.7)
+                }
+                .mask {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0.0),
+                            .init(color: .white.opacity(0.48), location: 0.24),
+                            .init(color: .white.opacity(0.95), location: 0.72),
+                            .init(color: .white.opacity(0.85), location: 1.0)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .mask {
+                        LinearGradient(
+                            stops: [
+                                .init(color: .clear, location: 0.0),
+                                .init(color: .white, location: 0.14),
+                                .init(color: .white, location: 0.86),
+                                .init(color: .clear, location: 1.0)
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    }
+                }
+                .allowsHitTesting(false)
+            }
+            .allowsHitTesting(false)
 
             // Curved top specular highlight simulating thick frosted glass bezel reflection.
             LinearGradient(
                 colors: [
-                    ThemePalette.iceWhite.opacity((isDark ? 0.28 : 0.52) * highlightStrength),
-                    ThemePalette.iceWhite.opacity((isDark ? 0.05 : 0.10) * highlightStrength),
+                    ThemePalette.iceWhite.opacity((isDark ? 0.24 : 0.46) * highlightStrength),
+                    ThemePalette.iceWhite.opacity((isDark ? 0.04 : 0.08) * highlightStrength),
                     Color.clear
                 ],
                 startPoint: .top,
-                endPoint: UnitPoint(x: 0.5, y: 0.42)
+                endPoint: UnitPoint(x: 0.5, y: 0.38)
             )
+            .allowsHitTesting(false)
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .overlay(
@@ -168,9 +250,9 @@ struct LiquidGlassSurface: View {
                 .strokeBorder(
                     LinearGradient(
                         colors: [
-                            ThemePalette.iceWhite.opacity((isDark ? 0.58 : 0.92) * highlightStrength),
-                            ThemePalette.skyHighlight.opacity((isDark ? 0.22 : 0.28) * highlightStrength),
-                            ThemePalette.hotPink.opacity((isDark ? 0.16 : 0.18) * highlightStrength),
+                            ThemePalette.iceWhite.opacity((isDark ? 0.56 : 0.90) * highlightStrength),
+                            midColor.opacity((isDark ? 0.26 : 0.34) * highlightStrength),
+                            sunColor.opacity((isDark ? 0.24 : 0.36) * highlightStrength),
                             ThemePalette.iceWhite.opacity((isDark ? 0.16 : 0.42) * highlightStrength)
                         ],
                         startPoint: .topLeading,
