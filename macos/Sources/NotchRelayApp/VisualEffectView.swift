@@ -90,10 +90,19 @@ struct LiquidGlassSurface: View {
     var body: some View {
         let isDark = colorScheme == .dark
         let glassTint = isDark
-            ? ThemePalette.nsIceWhite.withAlphaComponent(0.05)
-            : ThemePalette.nsIceWhite.withAlphaComponent(0.14)
+            ? ThemePalette.nsIceWhite.withAlphaComponent(0.08)
+            : ThemePalette.nsIceWhite.withAlphaComponent(0.24)
 
         ZStack {
+            // Layer 1: Creamy behind-window frosted Gaussian blur (true macOS 毛玻璃 diffusion)
+            VisualEffectView(
+                material: isDark ? .hudWindow : .popover,
+                blendingMode: .behindWindow,
+                cornerRadius: cornerRadius,
+                preferNativeLiquidGlass: false
+            )
+
+            // Layer 2: Native macOS 26/27 Liquid Glass optical lens overlay when supported
             VisualEffectView(
                 material: .popover,
                 blendingMode: .behindWindow,
@@ -101,19 +110,20 @@ struct LiquidGlassSurface: View {
                 preferNativeLiquidGlass: true,
                 tintColor: glassTint
             )
+            .opacity(isDark ? 0.58 : 0.65)
 
-            // Whisper-light frosted veil (keeps wallpaper clearly breathing through).
+            // Layer 3: Silky satin frosted diffusion veil
             LinearGradient(
                 colors: isDark
                     ? [
-                        ThemePalette.iceWhite.opacity(0.11),
-                        ThemePalette.iceWhite.opacity(0.04),
-                        ThemePalette.iceWhite.opacity(0.07)
+                        ThemePalette.iceWhite.opacity(0.15),
+                        ThemePalette.iceWhite.opacity(0.06),
+                        ThemePalette.iceWhite.opacity(0.09)
                     ]
                     : [
-                        ThemePalette.iceWhite.opacity(0.30),
-                        ThemePalette.iceWhite.opacity(0.14),
-                        ThemePalette.iceWhite.opacity(0.20)
+                        ThemePalette.iceWhite.opacity(0.46),
+                        ThemePalette.iceWhite.opacity(0.26),
+                        ThemePalette.iceWhite.opacity(0.32)
                     ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -122,7 +132,7 @@ struct LiquidGlassSurface: View {
             // Delicate Sky Blue (#0593C6) top-left liquid refraction tint.
             RadialGradient(
                 colors: [
-                    ThemePalette.skyBlue.opacity(isDark ? 0.16 : 0.11),
+                    ThemePalette.skyBlue.opacity(isDark ? 0.19 : 0.12),
                     Color.clear
                 ],
                 center: .topLeading,
@@ -133,7 +143,7 @@ struct LiquidGlassSurface: View {
             // Delicate Hot Pink (#D83995) bottom-right prismatic tint.
             RadialGradient(
                 colors: [
-                    ThemePalette.hotPink.opacity(isDark ? 0.12 : 0.08),
+                    ThemePalette.hotPink.opacity(isDark ? 0.14 : 0.08),
                     Color.clear
                 ],
                 center: .bottomTrailing,
@@ -141,15 +151,15 @@ struct LiquidGlassSurface: View {
                 endRadius: 220
             )
 
-            // Top specular sheen simulating curved liquid surface reflection.
+            // Curved top specular highlight simulating thick frosted glass bezel reflection.
             LinearGradient(
                 colors: [
-                    ThemePalette.iceWhite.opacity((isDark ? 0.22 : 0.42) * highlightStrength),
-                    ThemePalette.iceWhite.opacity((isDark ? 0.04 : 0.08) * highlightStrength),
+                    ThemePalette.iceWhite.opacity((isDark ? 0.28 : 0.52) * highlightStrength),
+                    ThemePalette.iceWhite.opacity((isDark ? 0.05 : 0.10) * highlightStrength),
                     Color.clear
                 ],
                 startPoint: .top,
-                endPoint: UnitPoint(x: 0.5, y: 0.45)
+                endPoint: UnitPoint(x: 0.5, y: 0.42)
             )
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
@@ -158,10 +168,10 @@ struct LiquidGlassSurface: View {
                 .strokeBorder(
                     LinearGradient(
                         colors: [
-                            ThemePalette.iceWhite.opacity((isDark ? 0.52 : 0.86) * highlightStrength),
-                            ThemePalette.skyHighlight.opacity((isDark ? 0.18 : 0.26) * highlightStrength),
-                            ThemePalette.hotPink.opacity((isDark ? 0.14 : 0.16) * highlightStrength),
-                            ThemePalette.iceWhite.opacity((isDark ? 0.14 : 0.36) * highlightStrength)
+                            ThemePalette.iceWhite.opacity((isDark ? 0.58 : 0.92) * highlightStrength),
+                            ThemePalette.skyHighlight.opacity((isDark ? 0.22 : 0.28) * highlightStrength),
+                            ThemePalette.hotPink.opacity((isDark ? 0.16 : 0.18) * highlightStrength),
+                            ThemePalette.iceWhite.opacity((isDark ? 0.16 : 0.42) * highlightStrength)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing

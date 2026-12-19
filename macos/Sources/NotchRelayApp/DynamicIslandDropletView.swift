@@ -266,63 +266,30 @@ struct DynamicIslandCompactContent: View {
         .frame(width: cutout.compactPillWidth, height: cutout.pillHeight)
     }
 
-    private var secondaryPercent: Double? {
-        guard let sec = activeSummary?.rateLimitSecondary else { return nil }
-        return displayMode.displayPercent(usedPercent: sec.usedPercent)
-    }
-
-    private var secondaryIsWarning: Bool {
-        guard let sec = activeSummary?.rateLimitSecondary else { return false }
-        return displayMode.isWarning(usedPercent: sec.usedPercent)
-    }
-
     private var compactMiniRing: some View {
         let colors = ThemePalette.ringColors(for: activeAgent, isWarning: isWarning)
         let trimEnd = headlinePercent > 0 ? max(0.06, headlinePercent / 100.0) : 0
-        let hasOuter = secondaryPercent != nil
-        let outerColors = ThemePalette.ringColors(for: activeAgent, isWarning: secondaryIsWarning, isSecondaryWindow: true)
-        let outerTrim = (secondaryPercent ?? 0) > 0 ? max(0.06, (secondaryPercent ?? 0) / 100.0) : 0
 
         return ZStack {
-            if hasOuter {
+            Circle()
+                .stroke(ThemePalette.iceWhite.opacity(0.18), lineWidth: 2.2)
+
+            if trimEnd > 0 {
                 Circle()
-                    .stroke(ThemePalette.iceWhite.opacity(0.14), lineWidth: 1.8)
-                if outerTrim > 0 {
-                    Circle()
-                        .trim(from: 0, to: outerTrim)
-                        .stroke(
-                            AngularGradient(
-                                gradient: Gradient(colors: outerColors + [outerColors[0]]),
-                                center: .center
-                            ),
-                            style: StrokeStyle(lineWidth: 1.8, lineCap: .round)
-                        )
-                        .rotationEffect(.degrees(-90))
-                }
+                    .trim(from: 0, to: trimEnd)
+                    .stroke(
+                        AngularGradient(
+                            gradient: Gradient(colors: colors + [colors[0]]),
+                            center: .center
+                        ),
+                        style: StrokeStyle(lineWidth: 2.2, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
             }
 
-            ZStack {
-                Circle()
-                    .stroke(ThemePalette.iceWhite.opacity(0.18), lineWidth: hasOuter ? 1.8 : 2.2)
-
-                if trimEnd > 0 {
-                    Circle()
-                        .trim(from: 0, to: trimEnd)
-                        .stroke(
-                            AngularGradient(
-                                gradient: Gradient(colors: colors + [colors[0]]),
-                                center: .center
-                            ),
-                            style: StrokeStyle(lineWidth: hasOuter ? 1.8 : 2.2, lineCap: .round)
-                        )
-                        .rotationEffect(.degrees(-90))
-                }
-
-                AgentBrandIcon(agent: activeAgent, size: hasOuter ? 7.5 : 9.5)
-                    .foregroundStyle(ThemePalette.iceWhite.opacity(0.95))
-            }
-            .frame(width: hasOuter ? 15.5 : 20, height: hasOuter ? 15.5 : 20)
+            AgentBrandIcon(agent: activeAgent, size: 9.5)
+                .foregroundStyle(ThemePalette.iceWhite.opacity(0.95))
         }
-        .frame(width: hasOuter ? 21.5 : 20, height: hasOuter ? 21.5 : 20)
+        .frame(width: 20, height: 20)
     }
 }

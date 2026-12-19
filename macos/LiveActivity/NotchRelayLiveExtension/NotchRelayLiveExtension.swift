@@ -131,85 +131,102 @@ struct NotchRelayLiveActivityWidget: Widget {
         return "\(modeLabel) · \(ws)"
     }
 
-    /// Seamless borderless FluxEdit light stage:
-    /// Pure `#000000` along top/left/right edges dissolving organically into vertical fluted
-    /// cobalt -> sky-blue light curtains and a warm peach/pink center glow at the bottom.
+    /// Seamless frosted Liquid Glass stage inside the pure-black Dynamic Island:
+    /// Soft diffused Sky Blue & Warm Rose ambient nebula behind a creamy translucent frosted
+    /// glass surface with subtle top specular rim lighting and Plan C `5H` gauges + `7d` bars.
     private func seamlessFlutedStage(state: NotchRelayIslandAttributes.ContentState) -> some View {
-        let visibleGauges = Array(state.gauges.prefix(4))
+        let visibleGauges = Array(state.gauges.prefix(3))
 
         return ZStack {
+            // Layer 1: Soft ambient light bloom melting out of the black island floor
             ZStack {
                 RadialGradient(
                     colors: [
-                        skyBlue.opacity(0.56),
-                        deepCobalt.opacity(0.46),
-                        deepCobalt.opacity(0.16),
+                        skyBlue.opacity(0.62),
+                        deepCobalt.opacity(0.42),
+                        deepCobalt.opacity(0.12),
                         Color.clear
                     ],
-                    center: UnitPoint(x: 0.5, y: 0.82),
-                    startRadius: 6,
-                    endRadius: 195
+                    center: UnitPoint(x: 0.28, y: 0.92),
+                    startRadius: 8,
+                    endRadius: 210
                 )
-
-                GeometryReader { geo in
-                    let ribCount = 38
-                    HStack(spacing: 0) {
-                        ForEach(0..<ribCount, id: \.self) { idx in
-                            let t = abs(Double(idx) - Double(ribCount - 1) / 2.0) / (Double(ribCount) / 2.0)
-                            let falloff = pow(max(0, 1.0 - t), 1.45)
-                            LinearGradient(
-                                colors: [
-                                    Color.clear,
-                                    skyGlow.opacity(0.18 * falloff),
-                                    iceWhite.opacity(0.10 * falloff),
-                                    Color.clear
-                                ],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        }
-                    }
-                    .frame(width: geo.size.width, height: geo.size.height)
-                }
-                .allowsHitTesting(false)
 
                 RadialGradient(
                     colors: [
-                        warmPeach.opacity(0.40),
-                        hotPink.opacity(0.24),
+                        warmPeach.opacity(0.42),
+                        hotPink.opacity(0.28),
                         Color.clear
                     ],
-                    center: UnitPoint(x: 0.5, y: 1.08),
-                    startRadius: 2,
-                    endRadius: 112
+                    center: UnitPoint(x: 0.78, y: 1.02),
+                    startRadius: 4,
+                    endRadius: 155
+                )
+
+                RadialGradient(
+                    colors: [
+                        skyGlow.opacity(0.24),
+                        Color.clear
+                    ],
+                    center: UnitPoint(x: 0.5, y: 0.12),
+                    startRadius: 4,
+                    endRadius: 145
                 )
             }
             .mask {
                 LinearGradient(
                     stops: [
                         .init(color: .clear, location: 0.0),
-                        .init(color: .white.opacity(0.45), location: 0.24),
-                        .init(color: .white, location: 0.62),
-                        .init(color: .white.opacity(0.92), location: 1.0)
+                        .init(color: .white.opacity(0.60), location: 0.22),
+                        .init(color: .white, location: 0.65),
+                        .init(color: .white.opacity(0.95), location: 1.0)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                .mask {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0.0),
-                            .init(color: .white, location: 0.14),
-                            .init(color: .white, location: 0.86),
-                            .init(color: .clear, location: 1.0)
-                        ],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                }
             }
             .allowsHitTesting(false)
 
+            // Layer 2: Creamy frosted glass sheet with subtle specular rim
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .opacity(0.36)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    iceWhite.opacity(0.14),
+                                    iceWhite.opacity(0.05),
+                                    skyBlue.opacity(0.09)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [
+                                    iceWhite.opacity(0.32),
+                                    skyGlow.opacity(0.16),
+                                    hotPink.opacity(0.14),
+                                    iceWhite.opacity(0.08)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.75
+                        )
+                )
+                .padding(.horizontal, 12)
+                .padding(.top, 6)
+                .padding(.bottom, 12)
+                .allowsHitTesting(false)
+
+            // Layer 3: Spacious 5H gauge pods + bottom 7d mini fuel bar
             if visibleGauges.isEmpty {
                 VStack(spacing: 4) {
                     Text("No active subscriptions")
@@ -219,123 +236,176 @@ struct NotchRelayLiveActivityWidget: Widget {
                         .font(.system(size: 9.5, weight: .regular, design: .monospaced))
                         .foregroundStyle(iceWhite.opacity(0.54))
                 }
-                .padding(.vertical, 24)
+                .padding(.vertical, 26)
             } else {
-                HStack(spacing: 0) {
+                HStack(spacing: 8) {
                     ForEach(visibleGauges) { gauge in
                         glassGaugePod(gauge: gauge, compact: visibleGauges.count >= 4)
                             .frame(maxWidth: .infinity)
                     }
                 }
-                .padding(.horizontal, 17)
-                .padding(.top, 10)
-                .padding(.bottom, 18)
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+                .padding(.bottom, 20)
             }
         }
     }
 
     private func glassGaugePod(gauge: NotchRelayIslandGauge, compact: Bool) -> some View {
-        let innerClamped = Double(min(max(gauge.percent, 0), 100)) / 100.0
-        let innerColor = accentFor(agentRaw: gauge.agentRaw, isWarning: gauge.isWarning, isSecondary: false)
-        let hasOuter = gauge.secondaryPercent != nil
-        let outerClamped = Double(min(max(gauge.secondaryPercent ?? 0, 0), 100)) / 100.0
-        let outerColor = gauge.secondaryIsWarning ? hotPink : skyBlue.opacity(0.92)
-        let outerSize: CGFloat = compact ? 44 : 48
-        let ringWidth: CGFloat = hasOuter ? 2.8 : 3.0
-        let innerSize: CGFloat = hasOuter ? (outerSize - ringWidth * 2 - 5.2) : outerSize
+        let clamped5h = Double(min(max(gauge.percent, 0), 100)) / 100.0
+        let ringColor = accentFor(agentRaw: gauge.agentRaw, isWarning: gauge.isWarning, isSecondary: false)
+        let ringSize: CGFloat = compact ? 48 : 54
+        let arcSpan: Double = 0.78 // 280° Apple Watch open-bottom gauge arc
 
-        return VStack(spacing: 5.5) {
+        return VStack(spacing: 5) {
+            // Open-bottom 280° 5H gauge ring with centered brand emblem & crisp `5H` badge in the bottom notch
             ZStack {
                 Circle()
                     .fill(
                         RadialGradient(
                             colors: [
-                                iceWhite.opacity(0.14),
+                                iceWhite.opacity(0.15),
                                 iceWhite.opacity(0.03)
                             ],
                             center: .topLeading,
                             startRadius: 2,
-                            endRadius: outerSize * 0.6
+                            endRadius: ringSize * 0.56
                         )
                     )
+                    .padding(4)
 
-                // Outer ring (大圈): Weekly (7d) quota
-                if hasOuter {
-                    Circle()
-                        .stroke(iceWhite.opacity(0.11), lineWidth: ringWidth)
+                // Open-bottom track
+                Circle()
+                    .trim(from: 0, to: arcSpan)
+                    .stroke(
+                        iceWhite.opacity(0.16),
+                        style: StrokeStyle(lineWidth: 4.4, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(129.6))
 
+                // Active 5H arc fill
+                if clamped5h > 0 {
                     Circle()
-                        .trim(from: 0, to: max(0.04, outerClamped))
+                        .trim(from: 0, to: max(0.04, clamped5h * arcSpan))
                         .stroke(
                             AngularGradient(
                                 gradient: Gradient(colors: [
-                                    gauge.secondaryIsWarning ? warmPeach : deepCobalt.opacity(0.9),
-                                    outerColor,
-                                    gauge.secondaryIsWarning ? warmPeach : skyGlow.opacity(0.85)
+                                    ringColor.opacity(0.78),
+                                    ringColor,
+                                    iceWhite.opacity(0.95)
                                 ]),
-                                center: .center
+                                center: .center,
+                                startAngle: .degrees(0),
+                                endAngle: .degrees(280)
                             ),
-                            style: StrokeStyle(lineWidth: ringWidth, lineCap: .round)
+                            style: StrokeStyle(lineWidth: 4.4, lineCap: .round)
                         )
-                        .rotationEffect(.degrees(-90))
-                        .shadow(color: outerColor.opacity(0.55), radius: 3.5)
+                        .rotationEffect(.degrees(129.6))
+                        .shadow(color: ringColor.opacity(0.65), radius: 5)
                 }
 
-                // Inner ring (小圈): 5h quota (or single full ring when no weekly window exists)
-                ZStack {
-                    Circle()
-                        .stroke(iceWhite.opacity(0.14), lineWidth: ringWidth)
+                Image(systemName: symbolFor(agentRaw: gauge.agentRaw))
+                    .font(.system(size: compact ? 13 : 15, weight: .medium))
+                    .foregroundStyle(iceWhite.opacity(0.95))
+                    .offset(y: -2)
 
-                    Circle()
-                        .trim(from: 0, to: max(0.04, innerClamped))
-                        .stroke(
-                            AngularGradient(
-                                gradient: Gradient(colors: [skyBlue.opacity(0.85), innerColor, skyBlue.opacity(0.85)]),
-                                center: .center
-                            ),
-                            style: StrokeStyle(lineWidth: ringWidth, lineCap: .round)
-                        )
-                        .rotationEffect(.degrees(-90))
-                        .shadow(color: innerColor.opacity(0.65), radius: 3.5)
-
-                    Image(systemName: symbolFor(agentRaw: gauge.agentRaw))
-                        .font(.system(size: hasOuter ? (compact ? 10.5 : 11.5) : (compact ? 12 : 13.5), weight: .regular))
-                        .foregroundStyle(iceWhite.opacity(0.94))
-                }
-                .frame(width: innerSize, height: innerSize)
+                // Crisp `5H` badge seated right in the bottom opening of the ring
+                Text("5H")
+                    .font(.system(size: 7.5, weight: .bold, design: .monospaced))
+                    .tracking(0.3)
+                    .foregroundStyle(gauge.isWarning ? warmPeach : skyGlow)
+                    .padding(.horizontal, 4.5)
+                    .padding(.vertical, 1)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(Color.black.opacity(0.55))
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(iceWhite.opacity(0.18), lineWidth: 0.5)
+                            )
+                    )
+                    .offset(y: ringSize * 0.44)
             }
-            .frame(width: outerSize, height: outerSize)
+            .frame(width: ringSize, height: ringSize)
+            .padding(.bottom, 2)
 
+            // Main 5H percentage
             Text("\(gauge.percent)%")
-                .font(.system(size: compact ? 15.5 : 17.5, weight: .regular, design: .serif))
+                .font(.system(size: compact ? 16.5 : 18.5, weight: .regular, design: .serif))
                 .monospacedDigit()
                 .foregroundStyle(gauge.isWarning ? warmPeach : iceWhite)
 
-            VStack(spacing: 1.5) {
-                if let secPct = gauge.secondaryPercent {
-                    let secTag = gauge.secondaryLabel ?? "7d"
-                    HStack(spacing: 3) {
-                        Text(gauge.title)
-                            .foregroundStyle(iceWhite.opacity(0.86))
-                        Text("·")
-                            .foregroundStyle(iceWhite.opacity(0.42))
-                        Text("\(secTag) \(secPct)%")
-                            .foregroundStyle(gauge.secondaryIsWarning ? warmPeach : skyGlow.opacity(0.90))
-                    }
-                    .font(.system(size: compact ? 8.6 : 9.2, weight: .medium, design: .monospaced))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                } else {
-                    Text(gauge.title)
-                        .font(.system(size: compact ? 8.8 : 9.5, weight: .medium, design: .monospaced))
-                        .foregroundStyle(iceWhite.opacity(0.84))
-                        .lineLimit(1)
-                }
-
+            // Agent name + 5H reset countdown
+            HStack(spacing: 3) {
+                Text(gauge.title)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(iceWhite.opacity(0.90))
+                Text("·")
+                    .foregroundStyle(iceWhite.opacity(0.38))
                 Text(gauge.subtitle)
-                    .font(.system(size: compact ? 8.0 : 8.5, weight: .regular, design: .monospaced))
-                    .foregroundStyle(iceWhite.opacity(0.52))
-                    .lineLimit(1)
+                    .foregroundStyle(iceWhite.opacity(0.56))
+            }
+            .font(.system(size: 8.6, design: .monospaced))
+            .monospacedDigit()
+            .lineLimit(1)
+
+            // Sleek bottom Weekly (7d) mini fuel bar
+            if let secPct = gauge.secondaryPercent {
+                let secTag = gauge.secondaryLabel ?? "7d"
+                let secFraction = Double(min(max(secPct, 0), 100)) / 100.0
+                VStack(spacing: 3) {
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule()
+                                .fill(iceWhite.opacity(0.15))
+                            Capsule()
+                                .fill(
+                                    LinearGradient(
+                                        colors: gauge.secondaryIsWarning
+                                            ? [hotPink, warmPeach]
+                                            : [skyBlue, skyGlow],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
+                                )
+                                .frame(width: max(5, geo.size.width * CGFloat(secFraction)))
+                                .shadow(
+                                    color: (gauge.secondaryIsWarning ? hotPink : skyBlue).opacity(0.55),
+                                    radius: 3
+                                )
+                        }
+                    }
+                    .frame(height: 3.6)
+
+                    HStack {
+                        Text(secTag)
+                            .foregroundStyle(iceWhite.opacity(0.50))
+                        Spacer(minLength: 2)
+                        Text("\(secPct)%")
+                            .fontWeight(gauge.secondaryIsWarning ? .bold : .medium)
+                            .foregroundStyle(gauge.secondaryIsWarning ? warmPeach : iceWhite.opacity(0.76))
+                    }
+                    .font(.system(size: 8.0, design: .monospaced))
+                    .monospacedDigit()
+                }
+                .frame(width: 68)
+                .padding(.top, 2)
+            } else {
+                VStack(spacing: 3) {
+                    Capsule()
+                        .fill(iceWhite.opacity(0.12))
+                        .frame(height: 3.6)
+                    HStack {
+                        Text("7d")
+                            .foregroundStyle(iceWhite.opacity(0.36))
+                        Spacer(minLength: 2)
+                        Text("—")
+                            .foregroundStyle(iceWhite.opacity(0.36))
+                    }
+                    .font(.system(size: 8.0, design: .monospaced))
+                }
+                .frame(width: 68)
+                .padding(.top, 2)
             }
         }
     }
@@ -349,37 +419,21 @@ struct NotchRelayLiveActivityWidget: Widget {
     ) -> some View {
         let clamped = Double(min(max(pct, 0), 100)) / 100.0
         let color = accentFor(agentRaw: agentRaw, isWarning: isWarning, isSecondary: false)
-        let hasOuter = secondaryPct != nil
-        let outerClamped = Double(min(max(secondaryPct ?? 0, 0), 100)) / 100.0
-        let outerColor = secondaryIsWarning ? hotPink : skyBlue.opacity(0.88)
 
         return ZStack {
             Circle()
-                .fill(iceWhite.opacity(0.07))
-
-            if hasOuter {
-                Circle()
-                    .stroke(iceWhite.opacity(0.12), lineWidth: 1.8)
-                Circle()
-                    .trim(from: 0, to: max(0.06, outerClamped))
-                    .stroke(outerColor, style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            }
-
-            ZStack {
-                Circle()
-                    .stroke(iceWhite.opacity(0.18), lineWidth: hasOuter ? 1.8 : 2.0)
-                Circle()
-                    .trim(from: 0, to: max(0.06, clamped))
-                    .stroke(color, style: StrokeStyle(lineWidth: hasOuter ? 1.8 : 2.0, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                Image(systemName: symbolFor(agentRaw: agentRaw))
-                    .font(.system(size: hasOuter ? 6.5 : 8, weight: .semibold))
-                    .foregroundStyle(iceWhite)
-            }
-            .frame(width: hasOuter ? 15.5 : 20, height: hasOuter ? 15.5 : 20)
+                .fill(iceWhite.opacity(0.08))
+            Circle()
+                .stroke(iceWhite.opacity(0.18), lineWidth: 2.2)
+            Circle()
+                .trim(from: 0, to: max(0.06, clamped))
+                .stroke(color, style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Image(systemName: symbolFor(agentRaw: agentRaw))
+                .font(.system(size: 8, weight: .semibold))
+                .foregroundStyle(iceWhite)
         }
-        .frame(width: hasOuter ? 21.5 : 20, height: hasOuter ? 21.5 : 20)
+        .frame(width: 20, height: 20)
     }
 
     private func symbolFor(agentRaw: String) -> String {
