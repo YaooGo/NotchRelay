@@ -179,6 +179,7 @@ struct HandoffStudioView: View {
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var controller: HandoffStudioController
     @ObservedObject var bridge: CoreBridge
+    @ObservedObject private var i18n = LanguageManager.shared
 
     private var canLaunchTerminal: Bool {
         controller.targetAgent == .codex || controller.targetAgent == .claude
@@ -200,10 +201,10 @@ struct HandoffStudioView: View {
                     .shadow(color: ThemePalette.skyBlue.opacity(0.65), radius: 4)
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Context Handoff Studio")
+                    Text(i18n.t(.studioTitle))
                         .font(.system(size: 16, weight: .bold, design: .rounded))
                         .foregroundStyle(ThemePalette.primaryText(colorScheme))
-                    Text("Pick any local session, add an optional note, and continue seamlessly in another agent.")
+                    Text(i18n.t(.studioSub))
                         .font(.system(size: 10.5))
                         .foregroundStyle(ThemePalette.secondaryText(colorScheme))
                 }
@@ -242,7 +243,7 @@ struct HandoffStudioView: View {
             // Direction Bar: Source -> Target
             HStack(spacing: 8) {
                 agentSelectorGroup(
-                    label: "FROM",
+                    label: i18n.t(.fromLabel),
                     selected: controller.sourceAgent,
                     onSelect: { controller.selectSource($0) }
                 )
@@ -262,7 +263,7 @@ struct HandoffStudioView: View {
                 .help("Swap source and target agents")
 
                 agentSelectorGroup(
-                    label: "TO",
+                    label: i18n.t(.toLabel),
                     selected: controller.targetAgent,
                     onSelect: { controller.selectTarget($0) }
                 )
@@ -271,12 +272,12 @@ struct HandoffStudioView: View {
             // 1. Session Picker
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("1. SELECT \(controller.sourceAgent.displayName.uppercased()) SESSION")
+                    Text("1. \(i18n.t(.recentSessions)) · \(controller.sourceAgent.displayName)")
                         .font(.system(size: 9, weight: .bold, design: .rounded))
                         .tracking(0.8)
                         .foregroundStyle(ThemePalette.tertiaryText(colorScheme))
                     Spacer()
-                    Text("\(bridge.recentSessions.count) recent")
+                    Text("\(bridge.recentSessions.count)")
                         .font(.system(size: 9.5, weight: .medium, design: .monospaced))
                         .foregroundStyle(ThemePalette.tertiaryText(colorScheme))
                 }
@@ -284,14 +285,14 @@ struct HandoffStudioView: View {
                 if bridge.isLoadingSessions && bridge.recentSessions.isEmpty {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
-                        Text("Scanning local sessions…")
+                        Text(i18n.t(.scanning))
                             .font(.system(size: 11))
                             .foregroundStyle(ThemePalette.secondaryText(colorScheme))
                     }
                     .frame(maxWidth: .infinity, minHeight: 74)
                     .background(ThemePalette.chipFill(colorScheme), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 } else if bridge.recentSessions.isEmpty {
-                    Text("No local \(controller.sourceAgent.displayName) sessions found on disk.")
+                    Text(i18n.t(.noSessionsFound))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(ThemePalette.secondaryText(colorScheme))
                         .frame(maxWidth: .infinity, minHeight: 68)
@@ -319,13 +320,13 @@ struct HandoffStudioView: View {
 
             // 2. Optional Priority Note
             VStack(alignment: .leading, spacing: 5) {
-                Text("2. PRIORITY NOTE FOR \(controller.targetAgent.shortLabel.uppercased()) (OPTIONAL)")
+                Text("2. \(i18n.t(.priorityNote))")
                     .font(.system(size: 9, weight: .bold, design: .rounded))
                     .tracking(0.8)
                     .foregroundStyle(ThemePalette.tertiaryText(colorScheme))
 
                 TextField(
-                    "e.g. AGY 5h quota hit — continue fixing X and run unit tests before finishing",
+                    i18n.t(.priorityNotePlaceholder),
                     text: Binding(
                         get: { controller.userNote },
                         set: { controller.onUserNoteChanged($0) }
@@ -349,7 +350,7 @@ struct HandoffStudioView: View {
             // 3. Live Distilled Context Preview
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
-                    Text("3. DISTILLED CONTEXT PREVIEW")
+                    Text("3. \(i18n.t(.distilledPreview))")
                         .font(.system(size: 9, weight: .bold, design: .rounded))
                         .tracking(0.8)
                         .foregroundStyle(ThemePalette.tertiaryText(colorScheme))
@@ -393,7 +394,7 @@ struct HandoffStudioView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(10)
                     } else {
-                        Text(bridge.isDistillingPreview ? "Distilling session context & git state…" : "Select a session above to preview the distilled handoff prompt.")
+                        Text(bridge.isDistillingPreview ? i18n.t(.distillingPreview) : i18n.t(.noSessionsFound))
                             .font(.system(size: 11))
                             .foregroundStyle(ThemePalette.secondaryText(colorScheme))
                             .frame(maxWidth: .infinity, minHeight: 120)
@@ -435,7 +436,7 @@ struct HandoffStudioView: View {
                     HStack(spacing: 5) {
                         Image(systemName: "doc.on.doc")
                             .font(.system(size: 10.5, weight: .semibold))
-                        Text("Copy Prompt")
+                        Text(i18n.t(.copyPrompt))
                             .font(.system(size: 11.5, weight: .bold, design: .rounded))
                     }
                     .foregroundStyle(ThemePalette.primaryText(colorScheme))
@@ -455,7 +456,7 @@ struct HandoffStudioView: View {
                     HStack(spacing: 4.5) {
                         Image(systemName: "doc.badge.plus")
                             .font(.system(size: 10.5, weight: .semibold))
-                        Text("Write .md")
+                        Text(i18n.t(.writeMd))
                             .font(.system(size: 11, weight: .semibold))
                     }
                     .foregroundStyle(ThemePalette.secondaryText(colorScheme))
@@ -478,7 +479,7 @@ struct HandoffStudioView: View {
                         HStack(spacing: 6) {
                             Image(systemName: "terminal.fill")
                                 .font(.system(size: 10.5, weight: .bold))
-                            Text("Continue in \(controller.targetAgent.shortLabel)")
+                            Text(i18n.fmt(.continueInFmt, controller.targetAgent.shortLabel))
                                 .font(.system(size: 12, weight: .bold, design: .rounded))
                         }
                         .foregroundStyle(ThemePalette.iceWhite)
