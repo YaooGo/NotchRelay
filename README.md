@@ -29,15 +29,16 @@
 Developers routinely switch between **Antigravity (AGY)**, **Codex CLI**, and **Claude Code** as tasks evolve or rate-limit windows fill up. NotchRelay runs **100% locally** with **zero cloud telemetry** and **zero API key storage**:
 
 ### 1. Real-Time Provider Quota Engine (Go CLI)
-Instead of relying on rough token guesses, NotchRelay queries official local CLIs concurrently (with a 60s disk cache and stale-while-error fallback):
+Instead of relying on rough token guesses, NotchRelay queries official local CLIs concurrently (with a reset-aware 25s disk cache, instant invalidation when `resets_at` elapses, automatic wake/expand refresh, and stale-while-error fallback):
 - **Antigravity (AGY)** — live `5h` & `7d` remaining quota and reset countdowns via `agy usage --json` (`live_cli`).
-- **Codex CLI** — live `5h` & `7d` rate limits, plan tier, and workspace via `codex app-server --listen stdio://` JSON-RPC (`live_rpc`).
+- **Codex CLI** — live `5h` & `7d` rate limits, plan tier, and workspace via `codex app-server --listen stdio://` JSON-RPC (`live_rpc`), rendered with an authentic 6-petal OpenAI blossom mark.
 - **Claude Code** — `claude auth status` + OAuth usage API when credentials are present, gracefully falling back to local `~/.claude/projects` session logs without intrusive Keychain prompts.
 - **Only shows active subscriptions** — unsubscribed or disconnected tools are hidden cleanly from HUD gauges and handoff routes.
 
 ### 2. Native macOS 27.3 Dynamic Island & Liquid Glass HUD
 - **True Native Dynamic Island (`ActivityKit` + `WidgetKit`)** on macOS 27.3+ (coexists cleanly with system Now Playing like Apple Music / NetEase Cloud Music, with clean termination on quit).
-- **3 Adaptive Layouts** switchable in 1 click or via Menu Bar (`⌘1` / `⌘2` / `⌘3`):
+- **Pin Your Preferred Collapsed Gauge (`📌`)** — when multiple subscriptions are connected, hover/select any card and tap `📌` (or use **Menu Bar → Dynamic Island Gauge**) to choose which agent stays visible in the compact pill & minimal bubble.
+- **3 Adaptive Layouts** switchable in 1 click or via Menu Bar (`⌘1` / `⌘2` / `⌘3`), with a crisp single-body morph and explicit **`×`** button to retract back into the Dynamic Island:
   - **Dynamic Island** — borderless obsidian-to-fluted-glass light stage melting seamlessly into the hardware pill.
   - **Horizontal Glass Bar** — floating, draggable Apple Liquid Glass card with integrated Quick Handoff.
   - **Vertical Glass Dock** — slim side rail with auto-positioning detail inspector & token sparkline.
@@ -53,9 +54,17 @@ No location permissions required — NotchRelay follows your local clock (`TimeZ
 
 > Right-click the menu bar icon → **Sky Atmosphere** to preview **Morning · Sunrise**, **Noon · Clear Sky**, **Afternoon · Golden**, **Sunset · Dusk**, or **Night · Moonlight** anytime, or keep **Auto (Local Time)**.
 
-### 4. First-Launch Connections & Zero-Friction Context Handoff
-- **Connections & Accounts Onboarding (`⌘,`)** — auto-opens on first launch, showing install/login state and live `5h`/`7d` quota pills. Clicking **Sign In** or **Switch** opens your default browser directly for official OAuth sign-in (**zero Terminal windows**) and automatically syncs live quotas the moment authorization completes.
-- **Compact Context Handoff (< 4 KB)** — distills any recent session (primary goal, recent instructions, touched files, `git status` / `git diff --stat`, key tool calls) and delivers to clipboard, `.notchrelay-handoff.md`, or opens Terminal / iTerm2 directly in the workspace.
+### 4. Context Handoff 2.0 (Studio + Low-Quota Auto-Relay)
+- **Context Handoff Studio (`Studio` button or `⌘K`)** — pick source & target agents (`AGY`, `Codex`, `Claude`, with `⇄` swap), browse recent local sessions, add an optional **Priority Note** (`--note`), preview the live distilled Markdown bundle, and deliver in 1 click:
+  - **Copy Prompt** — paste directly into **Orca**, IDE chats, or any agent window.
+  - **Continue in Codex / Claude (Terminal)** — opens Terminal / iTerm2 directly in the exact project directory using a cached prompt under `~/.cache/notchrelay/handoffs/` so your **`git status` stays 100% clean**.
+  - **Write `.md`** — explicitly writes `.notchrelay-handoff.md` into the workspace when you want a file reference.
+- **Smarter, Zero-Noise Distillation (< 6 KB)** — automatically captures current focus, original thread goal, recent user requests, `git log -n 5 --oneline`, `git status --short`, `git diff --stat`, and cleaned project-relative touched files while stripping read/list tool noise.
+- **Low-Quota Auto-Relay Nudge** — when any active agent drops to ≤15% remaining while another connected agent has ≥30% remaining, a 1-click relay banner appears automatically in `QUICK HANDOFF`.
+
+### 5. 3-Step Interactive Onboarding & Ultra-Lightweight Multi-Language
+- **Interactive First-Launch Guide & Quick Start (`⌘?`)** — walks new users through **1. Connect Agents** (silent browser OAuth sign-in with zero Terminal popups) → **2. Dynamic Island & HUD** (with live `Preview HUD`) → **3. Context Handoff** (with direct `Try Studio` launch).
+- **8 Mainstream Languages + Auto (Zero Bloat)** — single-file, zero-dependency live switcher (**Auto / English / 简体中文 / 繁體中文 / 日本語 / 한국어 / Español / Français / Deutsch**) accessible from the onboarding `🌐` globe button or **Menu Bar → Language**, persisted in `UserDefaults` with instant hot-switching (DMG remains ~7.7 MB).
 
 ---
 
@@ -92,7 +101,7 @@ make build-core
 
 # Distill & hand off a session (default: copies to clipboard)
 ./dist/notchrelay handoff --from agy --to codex
-./dist/notchrelay handoff --from codex --to claude --open-terminal
+./dist/notchrelay handoff --from agy --to codex --note "Finish login timeout fix" --open-terminal
 ./dist/notchrelay handoff --from claude --to agy --write-file
 ```
 
@@ -114,16 +123,16 @@ NotchRelay/
 │   ├── cmd/notchrelay/                      # providers | ls | usage | handoff | inspect | version
 │   └── internal/
 │       ├── model/                           # Unified Session, UsageReport (v1), ProviderStatus, HandoffBundle
-│       ├── quota/                           # Concurrent live CLI/RPC/OAuth probes + 60s disk cache
+│       ├── quota/                           # Concurrent live CLI/RPC/OAuth probes + reset-aware 25s cache
 │       ├── adapter/                         # Local session adapters (agy / codex / claude)
-│       ├── distill/                         # Fast rule-based context distiller + git enricher
-│       ├── handoff/                         # Clipboard, .notchrelay-handoff.md & Terminal/iTerm2 launcher
+│       ├── distill/                         # Noise-free context distiller (focus, git log/status/diff, relative files)
+│       ├── handoff/                         # Clipboard, cached git-clean Terminal/iTerm2 launcher & .md export
 │       ├── usage/                           # Rolling-window aggregator + live quota overlay + --demo
 │       └── config/                          # ~/.config/notchrelay/config.json + env overrides
 ├── macos/                                   # Native SwiftUI + AppKit app (macOS 14+)
 │   ├── Package.swift
 │   ├── Assets/AppIconSource.png             # 1024px Liquid Glass fluted-sky orb app icon master
-│   ├── Sources/NotchRelayApp/               # NotchView, GaugeViews, CircadianSky, ConnectionsWindow, VisualEffectView, CoreBridge
+│   ├── Sources/NotchRelayApp/               # NotchView, GaugeViews, HandoffStudioWindow, ConnectionsWindow, AppLanguage, CircadianSky, CoreBridge
 │   └── LiveActivity/                        # macOS 27.3+ ActivityKit + WidgetKit Dynamic Island extension
 │       ├── NotchRelayIslandKit/             # Shared ActivityAttributes framework
 │       └── NotchRelayLiveExtension/         # Borderless fluted-glass Live Activity widget (.appex)
