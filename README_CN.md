@@ -29,15 +29,16 @@
 日常开发中，我们经常在 **Antigravity (AGY)**、**Codex CLI** 和 **Claude Code** 之间切换，既不想切工具后从头交代背景，也希望一眼看清每个工具真实剩余额度。NotchRelay **100% 本地运行、零云端上报、不保存任何 API Key**：
 
 ### 1. 实时服务端额度引擎（Go CLI）
-告别不准的本地估算，直接并发调用官方本地 CLI 获取精确剩余额度与重置倒计时（内置 60 秒磁盘缓存与异常保留容错）：
+告别不准的本地估算，直接并发调用官方本地 CLI 获取精确剩余额度与重置倒计时（内置 **25 秒重置感知缓存**——`resets_at` 一到点自动穿透重拉，且展开面板 / 系统唤醒自动刷新，带异常保留容错）：
 - **Antigravity (AGY)**：调用官方 `agy usage --json`，实时获取 `5h` 与 `7d` 剩余比例及重置时间（`live_cli`）。
-- **Codex CLI**：通过官方 `codex app-server --listen stdio://` JSON-RPC 读取 `account/rateLimits/read` 与 `account/read`，实时获取 `5h`/`7d` 限额、套餐与 Workspace（`live_rpc`）。
+- **Codex CLI**：通过官方 `codex app-server --listen stdio://` JSON-RPC 读取 `account/rateLimits/read` 与 `account/read`，实时获取 `5h`/`7d` 限额、套餐与 Workspace（`live_rpc`），并配有精确 OpenAI 六瓣花结矢量图标。
 - **Claude Code**：通过 `claude auth status` 检测登录态，有 OAuth 凭证时直连实时额度接口，无凭证时平滑回退 `~/.claude/projects` 本地日志，不弹打扰性的 Keychain 密码窗。
 - **只展示你实际拥有的订阅**：未登录/未使用的 Agent 会自动在 HUD 与交接路由中隐藏。
 
 ### 2. 原生 macOS 27.3 灵动岛 + 三形态液态毛玻璃 HUD
 - **系统级原生灵动岛（`ActivityKit` + `WidgetKit`）**：在 macOS 27.3+ 上深度融入硬件灵动岛（可与网易云音乐 / Apple Music 播放胶囊共存，退出 App 自动彻底清理残留）。
-- **三种布局一键切换（`⌘1` / `⌘2` / `⌘3`）**：
+- **自定义缩放态展示的订阅（`📌`）**：配置多个订阅时，悬停/点选任意卡片点击 **`📌`**（或在菜单栏「灵动岛缩放态展示」中选择），即可固定收缩胶囊与最小化圆球中显示的订阅。
+- **三种布局一键切换（`⌘1` / `⌘2` / `⌘3`）**：单一体弹性形变展开，右上角提供显式 **`×`** 关闭按钮一键收回灵动岛：
   - **原生灵动岛**：无内框、无描边的纯黑渐隐长虹磨砂玻璃光幕；
   - **横屏毛玻璃条**：可自由拖动的 Apple Liquid Glass 悬浮卡片，集成一键上下文交接；
   - **竖屏毛玻璃 Dock**：贴边窄条 + 自动避让侧边详情面板与 Token 波形图。
@@ -53,9 +54,17 @@
 
 > 右键菜单栏图标 → **Sky Atmosphere**，可随时手动预览 **Morning（清晨橘金日出）**、**Noon（正午天蓝）**、**Afternoon（午后暖金）**、**Sunset（傍晚落日橘红）**、**Night（夜晚深蓝月光）**，或保持 **Auto (Local Time)** 随太阳自动流转。
 
-### 4. 首次启动连接引导 & 零摩擦上下文交接
-- **Connections & Accounts 引导页（`⌘,`）**：首次打开自动弹出，直观展示三个 CLI 的安装/登录状态与实时 `5h`/`7d` 额度胶囊。点击 **Sign In** / **Switch** 后在后台静默完成官方 OAuth 流程、**直接拉起默认浏览器授权（零终端弹窗）**，授权完成后自动重扫并同步实时额度。
-- **紧凑上下文交接（< 4 KB）**：自动提炼最近会话的目标、关键指令、修改文件、`git status` / `git diff --stat`，一键复制到剪贴板、写入 `.notchrelay-handoff.md`，或直接在新终端（Terminal / iTerm2）中打开目标 CLI 继续干活。
+### 4. 上下文迁移 2.0（迁移工作台 + 低额度自动接力）
+- **上下文迁移工作台（`工作台 / Studio` 按钮或 `⌘K`）**：自由选择源与目标 Agent（`AGY / Codex / Claude`，支持 `⇄` 一键互换），从最近会话列表中精确挑选任意会话、选填**优先交接说明**（`--note`），实时预览蒸馏后的 Markdown，一键投递：
+  - **复制上下文（Copy Prompt）**：直接粘贴到 **Orca**、IDE 对话框或任意聊天窗口继续；
+  - **在 Codex / Claude 中继续（终端直启）**：自动切到对应项目目录并带上下文启动 CLI，临时文件写入 `~/.cache/notchrelay/handoffs/`，**绝不污染仓库 `git status`**；
+  - **写入 `.md`**：需要文件引用时可显式落盘 `.notchrelay-handoff.md`。
+- **智能零噪声蒸馏（< 6 KB）**：自动提炼当前聚焦任务、初始目标、最近请求、最近 5 条 Git 提交（`git log`）、`git status` / `git diff --stat` 与干净的项目相对路径，过滤冗余读文件噪声。
+- **低额度自动接力提醒**：任一活跃订阅 5h 剩余额度 ≤15% 且另一已连接订阅 ≥30% 时，悬浮框底部自动弹出 1 键接力条，直接预填迁移方向打开工作台。
+
+### 5. 3 步交互式新手引导 & 超轻量多语言热切换
+- **首次启动 3 步交互引导 & 新手指南（`⌘?`）**：手把手带新用户走完 **1. 连接订阅**（后台静默拉起浏览器 OAuth 授权，零终端弹窗）→ **2. 灵动岛与悬浮面板玩法**（内置 `预览悬浮面板` 现场体验）→ **3. 上下文迁移**（可一键直达迁移工作台）。
+- **8 种主流语言 + 自动跟随系统（零膨胀）**：单文件零依赖实现（**自动跟随系统 / English / 简体中文 / 繁體中文 / 日本語 / 한국어 / Español / Français / Deutsch**），支持引导窗右上角 `🌐` 按钮或菜单栏随时切换，自动记住选择、0 延迟热生效不重启（完整 DMG 保持约 7.7 MB）。
 
 ---
 
@@ -92,7 +101,7 @@ make build-core
 
 # 生成上下文交接包（默认自动复制到剪贴板）
 ./dist/notchrelay handoff --from agy --to codex
-./dist/notchrelay handoff --from codex --to claude --open-terminal
+./dist/notchrelay handoff --from agy --to codex --note "继续排查登录超时问题" --open-terminal
 ./dist/notchrelay handoff --from claude --to agy --write-file
 ```
 
