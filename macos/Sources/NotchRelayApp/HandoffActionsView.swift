@@ -4,6 +4,7 @@ import SwiftUI
 struct HandoffActionsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var bridge: CoreBridge
+    @ObservedObject private var i18n = LanguageManager.shared
     var compact: Bool = false
 
     private struct HandoffRoute: Identifiable {
@@ -44,11 +45,14 @@ struct HandoffActionsView: View {
                         Image(systemName: "bolt.horizontal.fill")
                             .font(.system(size: 9.5, weight: .bold))
                             .foregroundStyle(ThemePalette.hotPink)
-                        Text(String(format: "%@ 5h low (%.0f%% left) · Continue in %@ (%.0f%%)", suggestion.source.agent.shortLabel, srcRem, suggestion.target.agent.shortLabel, dstRem))
+                        Text(i18n.fmt(.lowQuotaBannerFmt, suggestion.source.agent.shortLabel, Int(round(srcRem)), suggestion.target.agent.shortLabel, Int(round(dstRem))))
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(ThemePalette.primaryText(colorScheme))
                             .lineLimit(1)
                         Spacer(minLength: 4)
+                        Text(i18n.t(.relayBtn))
+                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                            .foregroundStyle(ThemePalette.hotPink)
                         Image(systemName: "arrow.right")
                             .font(.system(size: 9, weight: .bold))
                             .foregroundStyle(ThemePalette.hotPink)
@@ -74,7 +78,7 @@ struct HandoffActionsView: View {
             }
 
             HStack(spacing: 6) {
-                Text("QUICK HANDOFF")
+                Text(i18n.t(.quickHandoff))
                     .font(.system(size: 8.5, weight: .bold, design: .rounded))
                     .foregroundStyle(ThemePalette.tertiaryText(colorScheme))
                     .tracking(0.9)
@@ -87,7 +91,7 @@ struct HandoffActionsView: View {
                     HStack(spacing: 3) {
                         Image(systemName: "list.bullet.rectangle")
                             .font(.system(size: 8.5, weight: .semibold))
-                        Text("Studio")
+                        Text(i18n.t(.studio))
                             .font(.system(size: 9, weight: .semibold))
                     }
                     .foregroundStyle(ThemePalette.skyBlue)
@@ -115,7 +119,7 @@ struct HandoffActionsView: View {
                 }
 
                 actionButton(
-                    title: compact ? "Copy" : "Copy Active",
+                    title: compact ? i18n.t(.copy) : i18n.t(.copyActive),
                     systemIcon: "doc.on.doc",
                     accent: ThemePalette.primaryText(colorScheme),
                     supportsTerminal: false
@@ -134,12 +138,12 @@ struct HandoffActionsView: View {
 
     private var modeToggle: some View {
         HStack(spacing: 2) {
-            modePill(label: "Copy", icon: "doc.on.doc", active: !bridge.launchInTerminal) {
+            modePill(label: i18n.t(.copy), icon: "doc.on.doc", active: !bridge.launchInTerminal) {
                 withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) {
                     bridge.launchInTerminal = false
                 }
             }
-            modePill(label: "Terminal", icon: "terminal", active: bridge.launchInTerminal) {
+            modePill(label: i18n.t(.terminal), icon: "terminal", active: bridge.launchInTerminal) {
                 withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) {
                     bridge.launchInTerminal = true
                 }

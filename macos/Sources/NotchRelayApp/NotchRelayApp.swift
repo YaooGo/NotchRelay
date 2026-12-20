@@ -28,6 +28,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var skyMenuItems: [CircadianPreset: NSMenuItem] = [:]
     private var islandAutoMenuItem: NSMenuItem?
     private var islandAgentMenuItems: [AgentKind: NSMenuItem] = [:]
+    private var languageMenuItems: [AppLanguage: NSMenuItem] = [:]
+    private var localizedMenuItems: [(L10nKey, NSMenuItem)] = []
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -131,27 +133,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
 
+        let i18n = LanguageManager.shared
         let menu = NSMenu()
         menu.delegate = self
+        localizedMenuItems.removeAll()
         let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.0"
         menu.addItem(withTitle: "NotchRelay v\(appVersion)", action: nil, keyEquivalent: "")
 
-        let connectionsItem = NSMenuItem(title: "Connections & Accounts…", action: #selector(openConnectionsAction), keyEquivalent: ",")
-        connectionsItem.target = self
-        menu.addItem(connectionsItem)
+        func addLocalized(_ key: L10nKey, action: Selector?, keyEquivalent: String = "") -> NSMenuItem {
+            let m = NSMenuItem(title: i18n.t(key), action: action, keyEquivalent: keyEquivalent)
+            if action != nil { m.target = self }
+            menu.addItem(m)
+            localizedMenuItems.append((key, m))
+            return m
+        }
 
-        let guideItem = NSMenuItem(title: "Quick Start Guide…", action: #selector(openQuickStartGuideAction), keyEquivalent: "?")
-        guideItem.target = self
-        menu.addItem(guideItem)
+        _ = addLocalized(.menuConnections, action: #selector(openConnectionsAction), keyEquivalent: ",")
+        _ = addLocalized(.menuQuickStart, action: #selector(openQuickStartGuideAction), keyEquivalent: "?")
 
-        let showRemainingItem = NSMenuItem(title: "Show Remaining Quota (%)", action: #selector(toggleQuotaDisplayModeAction), keyEquivalent: "")
-        showRemainingItem.target = self
-        menu.addItem(showRemainingItem)
+        // Language Submenu (Auto + 8 mainstream languages, persisted instantly)
+        let langRootItem = addLocalized(.menuLanguage, action: nil)
+        let langSubmenu = NSMenu(title: i18n.t(.menuLanguage))
+        for lang in AppLanguage.allCases {
+            let title = lang == .auto ? i18n.t(.menuAutoSystem) : lang.nativeName
+            let lItem = NSMenuItem(title: title, action: #selector(selectLanguageAction(_:)), keyEquivalent: "")
+            lItem.target = self
+            lItem.representedObject = lang.rawValue
+            langSubmenu.addItem(lItem)
+            languageMenuItems[lang] = lItem
+            if lang == .auto {
+                localizedMenuItems.append((.menuAutoSystem, lItem))
+                langSubmenu.addItem(.separator())
+            }
+        }
+        langRootItem.submenu = langSubmenu
+
+        let showRemainingItem = addLocalized(.menuShowRemaining, action: #selector(toggleQuotaDisplayModeAction))
         self.showRemainingMenuItem = showRemainingItem
 
         // Circadian Sky Atmosphere Submenu
-        let skyRootItem = NSMenuItem(title: "Sky Atmosphere", action: nil, keyEquivalent: "")
-        let skySubmenu = NSMenu(title: "Sky Atmosphere")
+        let skyRootItem = addLocalized(.menuSky, action: nil)
+        let skySubmenu = NSMenu(title: i18n.t(.menuSky))
         for preset in CircadianPreset.allCases {
             let item = NSMenuItem(title: preset.menuTitle, action: #selector(selectSkyPresetAction(_:)), keyEquivalent: "")
             item.target = self
@@ -160,16 +182,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             skyMenuItems[preset] = item
         }
         skyRootItem.submenu = skySubmenu
-        menu.addItem(skyRootItem)
 
         // Collapsed Dynamic Island Gauge Submenu
-        let islandGaugeRoot = NSMenuItem(title: "Dynamic Island Gauge", action: nil, keyEquivalent: "")
-        let islandGaugeSubmenu = NSMenu(title: "Dynamic Island Gauge")
-        let autoGaugeItem = NSMenuItem(title: "Auto (Follow Active)", action: #selector(selectIslandAgentAction(_:)), keyEquivalent: "")
+        let islandGaugeRoot = addLocalized(.menuIslandGauge, action: nil)
+        let islandGaugeSubmenu = NSMenu(title: i18n.t(.menuIslandGauge))
+        let autoGaugeItem = NSMenuItem(title: i18n.t(.menuAutoFollow), action: #selector(selectIslandAgentAction(_:)), keyEquivalent: "")
         autoGaugeItem.target = self
         autoGaugeItem.representedObject = ""
         islandGaugeSubmenu.addItem(autoGaugeItem)
         self.islandAutoMenuItem = autoGaugeItem
+        localizedMenuItems.append((.menuAutoFollow, autoGaugeItem))
         islandGaugeSubmenu.addItem(.separator())
         for kind in AgentKind.allCases {
             let agentItem = NSMenuItem(title: kind.displayName, action: #selector(selectIslandAgentAction(_:)), keyEquivalent: "")
@@ -179,78 +201,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             islandAgentMenuItems[kind] = agentItem
         }
         islandGaugeRoot.submenu = islandGaugeSubmenu
-        menu.addItem(islandGaugeRoot)
 
         menu.addItem(.separator())
 
         // Layout Mode Switcher
-        let islandTitle = NativeDynamicIslandBridge.shared.isSupported
-            ? "Dynamic Island (Native macOS)"
-            : "Dynamic Island (Water Drop)"
-        let islandItem = NSMenuItem(title: islandTitle, action: #selector(selectDynamicIslandAction), keyEquivalent: "1")
-        islandItem.target = self
-        menu.addItem(islandItem)
-        layoutMenuItems[.dynamicIsland] = islandItem
-
-        let horizItem = NSMenuItem(title: "Horizontal Glass Bar", action: #selector(selectHorizontalAction), keyEquivalent: "2")
-        horizItem.target = self
-        menu.addItem(horizItem)
-        layoutMenuItems[.horizontal] = horizItem
-
-        let vertItem = NSMenuItem(title: "Vertical Glass Dock", action: #selector(selectVerticalAction), keyEquivalent: "3")
-        vertItem.target = self
-        menu.addItem(vertItem)
-        layoutMenuItems[.vertical] = vertItem
+        let islandKey: L10nKey = NativeDynamicIslandBridge.shared.isSupported
+            ? .menuDynamicIslandNative
+            : .menuDynamicIslandDrop
+        layoutMenuItems[.dynamicIsland] = addLocalized(islandKey, action: #selector(selectDynamicIslandAction), keyEquivalent: "1")
+        layoutMenuItems[.horizontal] = addLocalized(.menuHorizontal, action: #selector(selectHorizontalAction), keyEquivalent: "2")
+        layoutMenuItems[.vertical] = addLocalized(.menuVertical, action: #selector(selectVerticalAction), keyEquivalent: "3")
 
         menu.addItem(.separator())
 
-        let toggleHUD = NSMenuItem(title: "Show / Hide HUD", action: #selector(toggleHUDAction), keyEquivalent: "h")
-        toggleHUD.target = self
-        menu.addItem(toggleHUD)
-
-        let tuckHUD = NSMenuItem(title: "Tuck HUD into Menu Bar", action: #selector(toggleTuckAction), keyEquivalent: "t")
-        tuckHUD.target = self
-        menu.addItem(tuckHUD)
-        self.tuckMenuItem = tuckHUD
-
-        let pinHUD = NSMenuItem(title: "Pin / Unpin Dynamic Island", action: #selector(togglePinAction), keyEquivalent: "p")
-        pinHUD.target = self
-        menu.addItem(pinHUD)
-
-        let resetPos = NSMenuItem(title: "Reset Position", action: #selector(resetPositionAction), keyEquivalent: "0")
-        resetPos.target = self
-        menu.addItem(resetPos)
+        _ = addLocalized(.menuShowHideHUD, action: #selector(toggleHUDAction), keyEquivalent: "h")
+        self.tuckMenuItem = addLocalized(.menuTuckHUD, action: #selector(toggleTuckAction), keyEquivalent: "t")
+        _ = addLocalized(.menuPinIsland, action: #selector(togglePinAction), keyEquivalent: "p")
+        _ = addLocalized(.menuResetPos, action: #selector(resetPositionAction), keyEquivalent: "0")
 
         menu.addItem(.separator())
 
-        let refreshItem = NSMenuItem(title: "Refresh Usage Now", action: #selector(refreshAction), keyEquivalent: "r")
-        refreshItem.target = self
-        menu.addItem(refreshItem)
-
-        let demoItem = NSMenuItem(title: "Toggle Demo Mode", action: #selector(toggleDemoAction), keyEquivalent: "d")
-        demoItem.target = self
-        menu.addItem(demoItem)
+        _ = addLocalized(.menuRefreshNow, action: #selector(refreshAction), keyEquivalent: "r")
+        _ = addLocalized(.menuToggleDemo, action: #selector(toggleDemoAction), keyEquivalent: "d")
 
         menu.addItem(.separator())
 
-        let handoffStudioItem = NSMenuItem(title: "Context Handoff Studio…", action: #selector(openHandoffStudioAction), keyEquivalent: "k")
-        handoffStudioItem.target = self
-        menu.addItem(handoffStudioItem)
-
-        let handoffItem = NSMenuItem(title: "Copy Active Handoff", action: #selector(copyActiveAction), keyEquivalent: "c")
-        handoffItem.target = self
-        menu.addItem(handoffItem)
-
-        let launchTermItem = NSMenuItem(title: "Launch Handoff in Terminal", action: #selector(toggleLaunchTerminalAction), keyEquivalent: "l")
-        launchTermItem.target = self
-        menu.addItem(launchTermItem)
-        self.launchTerminalMenuItem = launchTermItem
+        _ = addLocalized(.menuHandoffStudio, action: #selector(openHandoffStudioAction), keyEquivalent: "k")
+        _ = addLocalized(.menuCopyActive, action: #selector(copyActiveAction), keyEquivalent: "c")
+        self.launchTerminalMenuItem = addLocalized(.menuLaunchTerminal, action: #selector(toggleLaunchTerminalAction), keyEquivalent: "l")
 
         menu.addItem(.separator())
 
-        let quitItem = NSMenuItem(title: "Quit NotchRelay", action: #selector(quitAction), keyEquivalent: "q")
-        quitItem.target = self
-        menu.addItem(quitItem)
+        _ = addLocalized(.menuQuit, action: #selector(quitAction), keyEquivalent: "q")
 
         self.statusMenu = menu
         self.statusItem = item
@@ -456,6 +438,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuWillOpen(_ menu: NSMenu) {
+        let i18n = LanguageManager.shared
+        for (key, item) in localizedMenuItems {
+            item.title = i18n.t(key)
+        }
+        for (lang, item) in languageMenuItems {
+            item.state = (i18n.language == lang) ? .on : .off
+        }
         tuckMenuItem?.state = notchController.isTuckedInMenuBar ? .on : .off
         launchTerminalMenuItem?.state = bridge.launchInTerminal ? .on : .off
         showRemainingMenuItem?.state = bridge.quotaDisplayMode == .remaining ? .on : .off
@@ -471,6 +460,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.state = (bridge.pinnedIslandAgent == kind) ? .on : .off
             item.isEnabled = activeSet.isEmpty || activeSet.contains(kind) || bridge.pinnedIslandAgent == kind
         }
+    }
+
+    @objc private func selectLanguageAction(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let lang = AppLanguage(rawValue: raw) else { return }
+        LanguageManager.shared.language = lang
+        let label = lang == .auto ? LanguageManager.shared.t(.menuAutoSystem) : lang.nativeName
+        bridge.showToast("\(LanguageManager.shared.t(.menuLanguage)): \(label)")
     }
 
     @objc private func selectIslandAgentAction(_ sender: NSMenuItem) {

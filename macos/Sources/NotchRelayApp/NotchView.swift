@@ -15,6 +15,7 @@ struct NotchView: View {
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var controller: NotchWindowController
     @ObservedObject var bridge: CoreBridge
+    @ObservedObject private var i18n = LanguageManager.shared
 
     private var activeAgent: AgentKind {
         bridge.resolvedIslandAgent(from: availableAgents)
@@ -490,7 +491,7 @@ struct NotchView: View {
             HStack(spacing: 8) {
                 ProgressView()
                     .controlSize(.small)
-                Text("Loading local subscriptions…")
+                Text(i18n.t(.loadingSubs))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(ThemePalette.secondaryText(colorScheme))
             }
@@ -498,16 +499,16 @@ struct NotchView: View {
             .padding(.vertical, 24)
         } else {
             VStack(spacing: 6) {
-                Text("No connected coding agents yet")
+                Text(i18n.t(.noAgentsTitle))
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(ThemePalette.primaryText(colorScheme))
-                Text("Sign in to Antigravity, Codex CLI, or Claude Code to stream live quotas.")
+                Text(i18n.t(.noAgentsSub))
                     .font(.system(size: 10))
                     .foregroundStyle(ThemePalette.secondaryText(colorScheme))
                 Button {
                     bridge.onOpenConnections?()
                 } label: {
-                    Text("Connect Agents…")
+                    Text(i18n.t(.connectAgentsBtn))
                         .font(.system(size: 10.5, weight: .bold, design: .rounded))
                         .foregroundStyle(ThemePalette.iceWhite)
                         .padding(.horizontal, 12)
@@ -560,7 +561,7 @@ struct NotchView: View {
                         HStack(spacing: 3.5) {
                             Image(systemName: isPinned ? "pin.fill" : "pin")
                                 .font(.system(size: 8.5, weight: .bold))
-                            Text(isPinned ? "Island" : "Pin to Island")
+                            Text(isPinned ? i18n.t(.pinnedIsland) : i18n.t(.pinToIsland))
                                 .font(.system(size: 9, weight: .semibold, design: .rounded))
                         }
                         .foregroundStyle(isPinned ? ThemePalette.iceWhite : ThemePalette.primaryText(colorScheme).opacity(0.86))

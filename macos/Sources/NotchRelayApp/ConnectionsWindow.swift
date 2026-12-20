@@ -8,30 +8,30 @@ enum OnboardingStep: Int, CaseIterable, Identifiable {
 
     var id: Int { rawValue }
 
-    var shortLabel: String {
+    @MainActor var shortLabel: String {
+        let i18n = LanguageManager.shared
         switch self {
-        case .connect: return "Connect"
-        case .islandHUD: return "Dynamic Island"
-        case .handoff: return "Context Handoff"
+        case .connect: return i18n.t(.stepConnect)
+        case .islandHUD: return i18n.t(.stepIsland)
+        case .handoff: return i18n.t(.stepHandoff)
         }
     }
 
-    var title: String {
+    @MainActor var title: String {
+        let i18n = LanguageManager.shared
         switch self {
-        case .connect: return "Welcome to NotchRelay"
-        case .islandHUD: return "Dynamic Island & Glass HUD"
-        case .handoff: return "Seamless Context Handoff"
+        case .connect: return i18n.t(.welcomeTitle)
+        case .islandHUD: return i18n.t(.islandGuideTitle)
+        case .handoff: return i18n.t(.handoffGuideTitle)
         }
     }
 
-    var subtitle: String {
+    @MainActor var subtitle: String {
+        let i18n = LanguageManager.shared
         switch self {
-        case .connect:
-            return "Connect local coding agent CLIs to stream real-time 5h & 7d quotas directly in your Dynamic Island. No API keys are stored."
-        case .islandHUD:
-            return "NotchRelay lives quietly in your Dynamic Island and Menu Bar — always one click away without stealing focus."
-        case .handoff:
-            return "Out of 5h quota on AGY? Distill your active session + git state and continue in Codex or Claude in seconds."
+        case .connect: return i18n.t(.welcomeSub)
+        case .islandHUD: return i18n.t(.islandGuideSub)
+        case .handoff: return i18n.t(.handoffGuideSub)
         }
     }
 }
@@ -146,6 +146,7 @@ struct ConnectionsOnboardingView: View {
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var controller: ConnectionsWindowController
     @ObservedObject var bridge: CoreBridge
+    @ObservedObject private var i18n = LanguageManager.shared
 
     private var displayedProviders: [ProviderStatus] {
         if !bridge.providers.isEmpty {
@@ -245,12 +246,12 @@ struct ConnectionsOnboardingView: View {
                         .frame(width: 9, height: 9)
                         .shadow(color: ThemePalette.skyBlue.opacity(0.65), radius: 4)
 
-                    Text(controller.isFirstLaunchFlow ? controller.currentStep.title : "Connections & Accounts")
+                    Text(controller.isFirstLaunchFlow ? controller.currentStep.title : i18n.t(.connectionsTitle))
                         .font(.system(size: 17, weight: .bold, design: .rounded))
                         .foregroundStyle(ThemePalette.primaryText(colorScheme))
 
                     if controller.currentStep == .connect && connectedCount > 0 {
-                        Text("\(connectedCount)/3 connected")
+                        Text(i18n.fmt(.connectedCountFmt, connectedCount))
                             .font(.system(size: 10, weight: .bold, design: .rounded))
                             .foregroundStyle(ThemePalette.skyBlue)
                             .padding(.horizontal, 7)
@@ -270,6 +271,8 @@ struct ConnectionsOnboardingView: View {
             Spacer(minLength: 8)
 
             HStack(spacing: 6) {
+                languageMenuButton
+
                 if !controller.isFirstLaunchFlow {
                     Button {
                         withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
@@ -280,7 +283,7 @@ struct ConnectionsOnboardingView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "book.pages")
                                 .font(.system(size: 10, weight: .semibold))
-                            Text("Guide")
+                            Text(i18n.t(.guide))
                                 .font(.system(size: 10.5, weight: .semibold))
                         }
                         .foregroundStyle(ThemePalette.skyBlue)
@@ -301,7 +304,7 @@ struct ConnectionsOnboardingView: View {
                         HStack(spacing: 4) {
                             Image(systemName: bridge.isProbingProviders ? "arrow.triangle.2.circlepath" : "arrow.clockwise")
                                 .font(.system(size: 10, weight: .semibold))
-                            Text(bridge.isProbingProviders ? "Scanning" : "Re-scan")
+                            Text(bridge.isProbingProviders ? i18n.t(.scanning) : i18n.t(.rescan))
                                 .font(.system(size: 10.5, weight: .semibold))
                         }
                         .foregroundStyle(ThemePalette.primaryText(colorScheme))
@@ -328,9 +331,42 @@ struct ConnectionsOnboardingView: View {
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .help("Close")
+                .help(i18n.t(.close))
             }
         }
+    }
+
+    private var languageMenuButton: some View {
+        Menu {
+            ForEach(AppLanguage.allCases) { lang in
+                Button {
+                    i18n.language = lang
+                } label: {
+                    HStack {
+                        Text(lang == .auto ? i18n.t(.menuAutoSystem) : lang.nativeName)
+                        if i18n.language == lang {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 3.5) {
+                Image(systemName: "globe")
+                    .font(.system(size: 10, weight: .semibold))
+                Text(i18n.active.shortCode)
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+            }
+            .foregroundStyle(ThemePalette.primaryText(colorScheme))
+            .padding(.horizontal, 8.5)
+            .padding(.vertical, 5)
+            .background(ThemePalette.chipFill(colorScheme), in: Capsule())
+            .overlay(Capsule().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.7))
+            .contentShape(Capsule())
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help(i18n.t(.menuLanguage))
     }
 
     private var stepProgressBar: some View {
@@ -403,22 +439,22 @@ struct ConnectionsOnboardingView: View {
             guideFeatureCard(
                 icon: "hand.tap.fill",
                 accent: ThemePalette.skyBlue,
-                title: "Click Dynamic Island or Menu Bar to Expand",
-                detail: "Tap the compact Dynamic Island pill (or the orb icon in your Menu Bar) to open the floating Liquid Glass HUD. Click × at the top-right to retract smoothly."
+                title: i18n.t(.guideTapTitle),
+                detail: i18n.t(.guideTapDesc)
             )
 
             guideFeatureCard(
                 icon: "pin.fill",
                 accent: Color(red: 0.16, green: 0.80, blue: 0.56),
-                title: "Pin Your Favorite Gauge in the Collapsed Island",
-                detail: "When multiple agents are connected, hover any card and tap 📌 (or use Menu Bar → Dynamic Island Gauge) to choose which ring stays visible in the compact bubble."
+                title: i18n.t(.guidePinTitle),
+                detail: i18n.t(.guidePinDesc)
             )
 
             guideFeatureCard(
                 icon: "rectangle.3.group.fill",
                 accent: ThemePalette.hotPink,
-                title: "Switch Layouts & Circadian Sky Anytime",
-                detail: "Jump between Dynamic Island (⌘1), Horizontal Glass Bar (⌘2), and Vertical Dock (⌘3). Glass colors shift naturally with your local sunrise, noon, sunset & night sky."
+                title: i18n.t(.guideLayoutTitle),
+                detail: i18n.t(.guideLayoutDesc)
             )
 
             // Interactive live preview strip
@@ -427,7 +463,7 @@ struct ConnectionsOnboardingView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(ThemePalette.skyBlue)
 
-                Text("Want to see the floating glass HUD right now?")
+                Text(i18n.t(.previewHUDPrompt))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(ThemePalette.secondaryText(colorScheme))
 
@@ -439,7 +475,7 @@ struct ConnectionsOnboardingView: View {
                     HStack(spacing: 4.5) {
                         Image(systemName: "eye.fill")
                             .font(.system(size: 9.5, weight: .semibold))
-                        Text("Preview HUD")
+                        Text(i18n.t(.previewHUD))
                             .font(.system(size: 10.5, weight: .bold, design: .rounded))
                     }
                     .foregroundStyle(ThemePalette.iceWhite)
@@ -467,22 +503,22 @@ struct ConnectionsOnboardingView: View {
             guideFeatureCard(
                 icon: "list.bullet.rectangle.portrait.fill",
                 accent: ThemePalette.skyBlue,
-                title: "1. Open Context Handoff Studio (Studio button or ⌘K)",
-                detail: "Choose source & target agents (e.g. AGY → Codex), pick any recent session from the list, and optionally add a Priority Note for the next agent."
+                title: i18n.t(.guideStudioTitle),
+                detail: i18n.t(.guideStudioDesc)
             )
 
             guideFeatureCard(
                 icon: "wand.and.stars",
                 accent: Color(red: 0.16, green: 0.80, blue: 0.56),
-                title: "2. Smart, Zero-Pollution Context Distillation",
-                detail: "NotchRelay extracts your current focus, recent git commits, uncommitted diff & touched files — stripping tool noise and never dirtying your git working tree."
+                title: i18n.t(.guideDistillTitle),
+                detail: i18n.t(.guideDistillDesc)
             )
 
             guideFeatureCard(
                 icon: "paperplane.fill",
                 accent: ThemePalette.hotPink,
-                title: "3. Continue in Orca / IDE or Launch Terminal Directly",
-                detail: "Click Copy Prompt to paste straight into Orca or any chat window, or click Continue in Codex / Claude to open Terminal pre-loaded in your exact project directory."
+                title: i18n.t(.guideDeliverTitle),
+                detail: i18n.t(.guideDeliverDesc)
             )
 
             // Low-Quota Auto-Relay callout
@@ -492,10 +528,10 @@ struct ConnectionsOnboardingView: View {
                     .foregroundStyle(ThemePalette.hotPink)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Automatic Low-Quota Relay Nudge")
+                    Text(i18n.t(.guideLowQuotaTitle))
                         .font(.system(size: 11, weight: .bold, design: .rounded))
                         .foregroundStyle(ThemePalette.primaryText(colorScheme))
-                    Text("When any active agent drops to ≤15% remaining, NotchRelay surfaces a 1-click relay banner to your healthiest connected agent.")
+                    Text(i18n.t(.guideLowQuotaDesc))
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(ThemePalette.secondaryText(colorScheme))
                         .fixedSize(horizontal: false, vertical: true)
@@ -552,7 +588,7 @@ struct ConnectionsOnboardingView: View {
         HStack(spacing: 10) {
             if controller.currentStep == .connect {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("QUOTA DISPLAY")
+                    Text(i18n.t(.quotaDisplay))
                         .font(.system(size: 8.5, weight: .bold, design: .rounded))
                         .tracking(0.8)
                         .foregroundStyle(ThemePalette.tertiaryText(colorScheme))
@@ -565,7 +601,7 @@ struct ConnectionsOnboardingView: View {
                                     bridge.quotaDisplayMode = mode
                                 }
                             } label: {
-                                Text(mode.title)
+                                Text(mode == .remaining ? i18n.t(.remainingPct) : i18n.t(.usedPct))
                                     .font(.system(size: 10.5, weight: selected ? .bold : .medium))
                                     .foregroundStyle(selected ? ThemePalette.iceWhite : ThemePalette.secondaryText(colorScheme))
                                     .padding(.horizontal, 10)
@@ -592,7 +628,7 @@ struct ConnectionsOnboardingView: View {
                     HStack(spacing: 4.5) {
                         Image(systemName: "arrow.left")
                             .font(.system(size: 10, weight: .semibold))
-                        Text("Back")
+                        Text(i18n.t(.back))
                             .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                     }
                     .foregroundStyle(ThemePalette.primaryText(colorScheme))
@@ -612,7 +648,7 @@ struct ConnectionsOnboardingView: View {
                     controller.completeAndClose(openStudio: false)
                 } label: {
                     HStack(spacing: 6) {
-                        Text("Done")
+                        Text(i18n.t(.done))
                             .font(.system(size: 12.5, weight: .bold, design: .rounded))
                         Image(systemName: "checkmark")
                             .font(.system(size: 10.5, weight: .bold))
@@ -639,7 +675,7 @@ struct ConnectionsOnboardingView: View {
                     HStack(spacing: 5) {
                         Image(systemName: "list.bullet.rectangle")
                             .font(.system(size: 10.5, weight: .semibold))
-                        Text("Try Studio")
+                        Text(i18n.t(.tryStudio))
                             .font(.system(size: 11.5, weight: .bold, design: .rounded))
                     }
                     .foregroundStyle(ThemePalette.skyBlue)
@@ -655,7 +691,7 @@ struct ConnectionsOnboardingView: View {
                     controller.completeAndClose(openStudio: false)
                 } label: {
                     HStack(spacing: 6) {
-                        Text("Start Using NotchRelay")
+                        Text(i18n.t(.startUsing))
                             .font(.system(size: 12.5, weight: .bold, design: .rounded))
                         Image(systemName: "arrow.right")
                             .font(.system(size: 10.5, weight: .bold))
@@ -679,7 +715,7 @@ struct ConnectionsOnboardingView: View {
                 Button {
                     controller.completeAndClose(openStudio: false)
                 } label: {
-                    Text("Skip")
+                    Text(i18n.t(.skip))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(ThemePalette.secondaryText(colorScheme))
                         .padding(.horizontal, 10)
@@ -692,7 +728,7 @@ struct ConnectionsOnboardingView: View {
                     controller.nextStep()
                 } label: {
                     HStack(spacing: 6) {
-                        Text(controller.currentStep == .connect ? "Next: How It Works" : "Next: Context Handoff")
+                        Text(controller.currentStep == .connect ? i18n.t(.nextHowItWorks) : i18n.t(.nextHandoff))
                             .font(.system(size: 12, weight: .bold, design: .rounded))
                         Image(systemName: "arrow.right")
                             .font(.system(size: 10.5, weight: .bold))
@@ -802,14 +838,14 @@ struct ConnectionsOnboardingView: View {
     @ViewBuilder
     private func statusBadge(for provider: ProviderStatus, probing: Bool) -> some View {
         if probing {
-            Text("Checking…")
+            Text(i18n.t(.statusChecking))
                 .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                 .foregroundStyle(ThemePalette.secondaryText(colorScheme))
                 .padding(.horizontal, 6.5)
                 .padding(.vertical, 2)
                 .background(ThemePalette.chipFill(colorScheme), in: Capsule())
         } else if !provider.installed {
-            Text("Not installed")
+            Text(i18n.t(.statusNotInstalled))
                 .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                 .foregroundStyle(ThemePalette.tertiaryText(colorScheme))
                 .padding(.horizontal, 6.5)
@@ -821,7 +857,7 @@ struct ConnectionsOnboardingView: View {
                 Circle()
                     .fill(isLive ? Color(red: 0.16, green: 0.80, blue: 0.56) : ThemePalette.tertiaryText(colorScheme))
                     .frame(width: 5.5, height: 5.5)
-                Text(isLive ? "Live Quota" : "No Live Quota")
+                Text(isLive ? i18n.t(.statusLiveQuota) : i18n.t(.statusNoLiveQuota))
                     .font(.system(size: 9.5, weight: .bold, design: .rounded))
             }
             .foregroundStyle(isLive ? Color(red: 0.16, green: 0.80, blue: 0.56) : ThemePalette.secondaryText(colorScheme))
@@ -832,7 +868,7 @@ struct ConnectionsOnboardingView: View {
                 in: Capsule()
             )
         } else {
-            Text("Sign in needed")
+            Text(i18n.t(.statusSignInNeeded))
                 .font(.system(size: 9.5, weight: .bold, design: .rounded))
                 .foregroundStyle(ThemePalette.hotPink)
                 .padding(.horizontal, 7)
@@ -922,7 +958,7 @@ struct ConnectionsOnboardingView: View {
                     Button {
                         bridge.openCapturedLoginURL()
                     } label: {
-                        Text("Browser")
+                        Text(i18n.t(.browser))
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(ThemePalette.skyBlue)
                             .padding(.horizontal, 8)
@@ -937,7 +973,7 @@ struct ConnectionsOnboardingView: View {
                 Button {
                     bridge.cancelLogin()
                 } label: {
-                    Text("Cancel")
+                    Text(i18n.t(.cancel))
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(ThemePalette.secondaryText(colorScheme))
                         .padding(.horizontal, 8)
@@ -959,7 +995,7 @@ struct ConnectionsOnboardingView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "doc.on.doc")
                         .font(.system(size: 9.5, weight: .semibold))
-                    Text("Copy Cmd")
+                    Text(i18n.t(.btnCopyCmd))
                         .font(.system(size: 10.5, weight: .semibold))
                 }
                 .foregroundStyle(ThemePalette.primaryText(colorScheme))
@@ -977,7 +1013,7 @@ struct ConnectionsOnboardingView: View {
                 HStack(spacing: 4.5) {
                     Image(systemName: "arrow.up.right.circle.fill")
                         .font(.system(size: 10, weight: .bold))
-                    Text("Sign In")
+                    Text(i18n.t(.btnSignIn))
                         .font(.system(size: 11, weight: .bold, design: .rounded))
                 }
                 .foregroundStyle(ThemePalette.iceWhite)
@@ -995,7 +1031,7 @@ struct ConnectionsOnboardingView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.triangle.2.circlepath")
                         .font(.system(size: 9.5, weight: .semibold))
-                    Text("Switch")
+                    Text(i18n.t(.btnSwitch))
                         .font(.system(size: 10.5, weight: .semibold))
                 }
                 .foregroundStyle(ThemePalette.secondaryText(colorScheme))
