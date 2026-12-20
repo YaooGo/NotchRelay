@@ -1,12 +1,51 @@
 import AppKit
 import SwiftUI
 
+enum OnboardingStep: Int, CaseIterable, Identifiable {
+    case connect = 0
+    case islandHUD = 1
+    case handoff = 2
+
+    var id: Int { rawValue }
+
+    var shortLabel: String {
+        switch self {
+        case .connect: return "Connect"
+        case .islandHUD: return "Dynamic Island"
+        case .handoff: return "Context Handoff"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .connect: return "Welcome to NotchRelay"
+        case .islandHUD: return "Dynamic Island & Glass HUD"
+        case .handoff: return "Seamless Context Handoff"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .connect:
+            return "Connect local coding agent CLIs to stream real-time 5h & 7d quotas directly in your Dynamic Island. No API keys are stored."
+        case .islandHUD:
+            return "NotchRelay lives quietly in your Dynamic Island and Menu Bar — always one click away without stealing focus."
+        case .handoff:
+            return "Out of 5h quota on AGY? Distill your active session + git state and continue in Codex or Claude in seconds."
+        }
+    }
+}
+
 @MainActor
 final class ConnectionsWindowController: NSObject, ObservableObject, NSWindowDelegate {
     private static let onboardingKey = "notchrelay.hasCompletedOnboarding"
 
     @Published var isFirstLaunchFlow = false
+    @Published var currentStep: OnboardingStep = .connect
     @Published var hoveredAgent: AgentKind?
+
+    var onPreviewHUD: (() -> Void)?
+    var onCompleteOnboarding: ((_ openStudio: Bool) -> Void)?
 
     private var window: NSWindow?
     private weak var attachedBridge: CoreBridge?
@@ -19,12 +58,13 @@ final class ConnectionsWindowController: NSObject, ObservableObject, NSWindowDel
     func showIfFirstLaunch(bridge: CoreBridge) {
         let forceOnboarding = ProcessInfo.processInfo.environment["NOTCHRELAY_SHOW_ONBOARDING"] == "1"
         guard forceOnboarding || !hasCompletedOnboarding else { return }
-        show(bridge: bridge, isFirstLaunch: true)
+        show(bridge: bridge, isFirstLaunch: true, startStep: .connect)
     }
 
-    func show(bridge: CoreBridge, isFirstLaunch: Bool = false) {
+    func show(bridge: CoreBridge, isFirstLaunch: Bool = false, startStep: OnboardingStep = .connect) {
         self.attachedBridge = bridge
         self.isFirstLaunchFlow = isFirstLaunch
+        self.currentStep = startStep
 
         if let existing = window {
             existing.center()
@@ -40,7 +80,7 @@ final class ConnectionsWindowController: NSObject, ObservableObject, NSWindowDel
         hosting.layer?.backgroundColor = NSColor.clear.cgColor
 
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 516, height: 506),
+            contentRect: NSRect(x: 0, y: 0, width: 540, height: 556),
             styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -68,9 +108,33 @@ final class ConnectionsWindowController: NSObject, ObservableObject, NSWindowDel
         Task { await bridge.refreshProviders(forceRefresh: true) }
     }
 
-    func completeAndClose() {
+    func goToStep(_ step: OnboardingStep) {
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+            currentStep = step
+        }
+    }
+
+    func nextStep() {
+        if let next = OnboardingStep(rawValue: currentStep.rawValue + 1) {
+            goToStep(next)
+        } else {
+            completeAndClose(openStudio: false)
+        }
+    }
+
+    func previousStep() {
+        if let prev = OnboardingStep(rawValue: currentStep.rawValue - 1) {
+            goToStep(prev)
+        }
+    }
+
+    func completeAndClose(openStudio: Bool = false) {
+        let wasFirstLaunch = isFirstLaunchFlow
         hasCompletedOnboarding = true
         window?.orderOut(nil)
+        if wasFirstLaunch || openStudio {
+            onCompleteOnboarding?(openStudio)
+        }
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -113,86 +177,23 @@ struct ConnectionsOnboardingView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // Header
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 7) {
-                        Circle()
-                            .fill(
-                                LinearGradient(
-                                    colors: [ThemePalette.skyBlue, ThemePalette.hotPink],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                            .frame(width: 9, height: 9)
-                            .shadow(color: ThemePalette.skyBlue.opacity(0.65), radius: 4)
+            headerSection
 
-                        Text(controller.isFirstLaunchFlow ? "Welcome to NotchRelay" : "Connections & Accounts")
-                            .font(.system(size: 17, weight: .bold, design: .rounded))
-                            .foregroundStyle(ThemePalette.primaryText(colorScheme))
-
-                        if connectedCount > 0 {
-                            Text("\(connectedCount)/3 connected")
-                                .font(.system(size: 10, weight: .bold, design: .rounded))
-                                .foregroundStyle(ThemePalette.skyBlue)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2.5)
-                                .background(ThemePalette.skyBlue.opacity(0.14), in: Capsule())
-                        }
-                    }
-
-                    Text("Connect local coding agent CLIs to stream real-time 5h & 7d quotas directly in your Dynamic Island. No API keys are stored.")
-                        .font(.system(size: 11.5, weight: .regular))
-                        .foregroundStyle(ThemePalette.secondaryText(colorScheme))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Spacer(minLength: 8)
-
-                HStack(spacing: 6) {
-                    Button {
-                        Task { await bridge.refreshProviders(forceRefresh: true) }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: bridge.isProbingProviders ? "arrow.triangle.2.circlepath" : "arrow.clockwise")
-                                .font(.system(size: 10, weight: .semibold))
-                            Text(bridge.isProbingProviders ? "Scanning" : "Re-scan")
-                                .font(.system(size: 10.5, weight: .semibold))
-                        }
-                        .foregroundStyle(ThemePalette.primaryText(colorScheme))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(ThemePalette.chipFill(colorScheme), in: Capsule())
-                        .overlay(Capsule().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.7))
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(bridge.isProbingProviders)
-                    .help("Re-probe official CLIs for fresh account status and quotas")
-
-                    Button {
-                        controller.completeAndClose()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(ThemePalette.secondaryText(colorScheme))
-                            .frame(width: 24, height: 24)
-                            .background(ThemePalette.chipFill(colorScheme), in: Circle())
-                            .overlay(Circle().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.6))
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Close")
-                }
+            if controller.isFirstLaunchFlow {
+                stepProgressBar
             }
 
-            // Provider Cards
-            VStack(spacing: 10) {
-                ForEach(displayedProviders) { provider in
-                    providerCard(provider)
+            Group {
+                switch controller.currentStep {
+                case .connect:
+                    connectStepContent
+                case .islandHUD:
+                    islandGuideStepContent
+                case .handoff:
+                    handoffGuideStepContent
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             if let toast = bridge.toastMessage {
                 HStack(spacing: 6) {
@@ -217,8 +218,339 @@ struct ConnectionsOnboardingView: View {
             Divider()
                 .overlay(ThemePalette.divider(colorScheme))
 
-            // Footer: Quota Display Mode + Primary Done CTA
-            HStack(spacing: 12) {
+            footerSection
+        }
+        .padding(20)
+        .frame(width: 540)
+        .background {
+            LiquidGlassSurface(cornerRadius: 28)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+    }
+
+    // MARK: - Header & Step Progress
+
+    private var headerSection: some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 7) {
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [ThemePalette.skyBlue, ThemePalette.hotPink],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 9, height: 9)
+                        .shadow(color: ThemePalette.skyBlue.opacity(0.65), radius: 4)
+
+                    Text(controller.isFirstLaunchFlow ? controller.currentStep.title : "Connections & Accounts")
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .foregroundStyle(ThemePalette.primaryText(colorScheme))
+
+                    if controller.currentStep == .connect && connectedCount > 0 {
+                        Text("\(connectedCount)/3 connected")
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .foregroundStyle(ThemePalette.skyBlue)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2.5)
+                            .background(ThemePalette.skyBlue.opacity(0.14), in: Capsule())
+                    }
+                }
+
+                Text(controller.isFirstLaunchFlow
+                     ? controller.currentStep.subtitle
+                     : OnboardingStep.connect.subtitle)
+                    .font(.system(size: 11.5, weight: .regular))
+                    .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 8)
+
+            HStack(spacing: 6) {
+                if !controller.isFirstLaunchFlow {
+                    Button {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                            controller.isFirstLaunchFlow = true
+                            controller.currentStep = .islandHUD
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "book.pages")
+                                .font(.system(size: 10, weight: .semibold))
+                            Text("Guide")
+                                .font(.system(size: 10.5, weight: .semibold))
+                        }
+                        .foregroundStyle(ThemePalette.skyBlue)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(ThemePalette.skyBlue.opacity(0.14), in: Capsule())
+                        .overlay(Capsule().strokeBorder(ThemePalette.skyBlue.opacity(0.32), lineWidth: 0.7))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Open the 3-step NotchRelay quick start guide")
+                }
+
+                if controller.currentStep == .connect {
+                    Button {
+                        Task { await bridge.refreshProviders(forceRefresh: true) }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: bridge.isProbingProviders ? "arrow.triangle.2.circlepath" : "arrow.clockwise")
+                                .font(.system(size: 10, weight: .semibold))
+                            Text(bridge.isProbingProviders ? "Scanning" : "Re-scan")
+                                .font(.system(size: 10.5, weight: .semibold))
+                        }
+                        .foregroundStyle(ThemePalette.primaryText(colorScheme))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(ThemePalette.chipFill(colorScheme), in: Capsule())
+                        .overlay(Capsule().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.7))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(bridge.isProbingProviders)
+                    .help("Re-probe official CLIs for fresh account status and quotas")
+                }
+
+                Button {
+                    controller.completeAndClose(openStudio: false)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+                        .frame(width: 24, height: 24)
+                        .background(ThemePalette.chipFill(colorScheme), in: Circle())
+                        .overlay(Circle().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.6))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Close")
+            }
+        }
+    }
+
+    private var stepProgressBar: some View {
+        HStack(spacing: 6) {
+            ForEach(OnboardingStep.allCases) { step in
+                let isCurrent = controller.currentStep == step
+                let isDone = step.rawValue < controller.currentStep.rawValue
+                Button {
+                    controller.goToStep(step)
+                } label: {
+                    HStack(spacing: 6) {
+                        ZStack {
+                            Circle()
+                                .fill(
+                                    isCurrent
+                                        ? ThemePalette.skyBlue
+                                        : (isDone ? Color(red: 0.16, green: 0.80, blue: 0.56) : ThemePalette.chipFill(colorScheme))
+                                )
+                            if isDone {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 8.5, weight: .bold))
+                                    .foregroundStyle(ThemePalette.iceWhite)
+                            } else {
+                                Text("\(step.rawValue + 1)")
+                                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                    .foregroundStyle(isCurrent ? ThemePalette.iceWhite : ThemePalette.secondaryText(colorScheme))
+                            }
+                        }
+                        .frame(width: 18, height: 18)
+
+                        Text(step.shortLabel)
+                            .font(.system(size: 10.5, weight: isCurrent ? .bold : .semibold, design: .rounded))
+                            .foregroundStyle(isCurrent ? ThemePalette.primaryText(colorScheme) : ThemePalette.secondaryText(colorScheme))
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5.5)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        isCurrent ? ThemePalette.selectedRowFill(colorScheme) : ThemePalette.chipFill(colorScheme).opacity(0.65),
+                        in: Capsule()
+                    )
+                    .overlay(
+                        Capsule().strokeBorder(
+                            isCurrent ? ThemePalette.skyBlue.opacity(0.55) : ThemePalette.chipBorder(colorScheme),
+                            lineWidth: isCurrent ? 0.9 : 0.6
+                        )
+                    )
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    // MARK: - Step 1: Connect Accounts
+
+    private var connectStepContent: some View {
+        VStack(spacing: 10) {
+            ForEach(displayedProviders) { provider in
+                providerCard(provider)
+            }
+        }
+    }
+
+    // MARK: - Step 2: Dynamic Island & Floating HUD Guide
+
+    private var islandGuideStepContent: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            guideFeatureCard(
+                icon: "hand.tap.fill",
+                accent: ThemePalette.skyBlue,
+                title: "Click Dynamic Island or Menu Bar to Expand",
+                detail: "Tap the compact Dynamic Island pill (or the orb icon in your Menu Bar) to open the floating Liquid Glass HUD. Click × at the top-right to retract smoothly."
+            )
+
+            guideFeatureCard(
+                icon: "pin.fill",
+                accent: Color(red: 0.16, green: 0.80, blue: 0.56),
+                title: "Pin Your Favorite Gauge in the Collapsed Island",
+                detail: "When multiple agents are connected, hover any card and tap 📌 (or use Menu Bar → Dynamic Island Gauge) to choose which ring stays visible in the compact bubble."
+            )
+
+            guideFeatureCard(
+                icon: "rectangle.3.group.fill",
+                accent: ThemePalette.hotPink,
+                title: "Switch Layouts & Circadian Sky Anytime",
+                detail: "Jump between Dynamic Island (⌘1), Horizontal Glass Bar (⌘2), and Vertical Dock (⌘3). Glass colors shift naturally with your local sunrise, noon, sunset & night sky."
+            )
+
+            // Interactive live preview strip
+            HStack(spacing: 10) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(ThemePalette.skyBlue)
+
+                Text("Want to see the floating glass HUD right now?")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+
+                Spacer()
+
+                Button {
+                    controller.onPreviewHUD?()
+                } label: {
+                    HStack(spacing: 4.5) {
+                        Image(systemName: "eye.fill")
+                            .font(.system(size: 9.5, weight: .semibold))
+                        Text("Preview HUD")
+                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    }
+                    .foregroundStyle(ThemePalette.iceWhite)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 5.5)
+                    .background(ThemePalette.skyBlue, in: Capsule())
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 10)
+            .background(ThemePalette.skyBlue.opacity(0.11), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(ThemePalette.skyBlue.opacity(0.30), lineWidth: 0.7)
+            )
+        }
+    }
+
+    // MARK: - Step 3: Context Handoff Guide
+
+    private var handoffGuideStepContent: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            guideFeatureCard(
+                icon: "list.bullet.rectangle.portrait.fill",
+                accent: ThemePalette.skyBlue,
+                title: "1. Open Context Handoff Studio (Studio button or ⌘K)",
+                detail: "Choose source & target agents (e.g. AGY → Codex), pick any recent session from the list, and optionally add a Priority Note for the next agent."
+            )
+
+            guideFeatureCard(
+                icon: "wand.and.stars",
+                accent: Color(red: 0.16, green: 0.80, blue: 0.56),
+                title: "2. Smart, Zero-Pollution Context Distillation",
+                detail: "NotchRelay extracts your current focus, recent git commits, uncommitted diff & touched files — stripping tool noise and never dirtying your git working tree."
+            )
+
+            guideFeatureCard(
+                icon: "paperplane.fill",
+                accent: ThemePalette.hotPink,
+                title: "3. Continue in Orca / IDE or Launch Terminal Directly",
+                detail: "Click Copy Prompt to paste straight into Orca or any chat window, or click Continue in Codex / Claude to open Terminal pre-loaded in your exact project directory."
+            )
+
+            // Low-Quota Auto-Relay callout
+            HStack(spacing: 10) {
+                Image(systemName: "bolt.horizontal.circle.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(ThemePalette.hotPink)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Automatic Low-Quota Relay Nudge")
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .foregroundStyle(ThemePalette.primaryText(colorScheme))
+                    Text("When any active agent drops to ≤15% remaining, NotchRelay surfaces a 1-click relay banner to your healthiest connected agent.")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(ThemePalette.hotPink.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(ThemePalette.hotPink.opacity(0.30), lineWidth: 0.7)
+            )
+        }
+    }
+
+    private func guideFeatureCard(icon: String, accent: Color, title: String, detail: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            ZStack {
+                Circle()
+                    .fill(accent.opacity(0.16))
+                Circle()
+                    .strokeBorder(accent.opacity(0.42), lineWidth: 0.9)
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(accent)
+            }
+            .frame(width: 36, height: 36)
+            .padding(.top, 1)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(ThemePalette.primaryText(colorScheme))
+                Text(detail)
+                    .font(.system(size: 10.8, weight: .regular))
+                    .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ThemePalette.chipFill(colorScheme), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.75)
+        )
+    }
+
+    // MARK: - Footer
+
+    private var footerSection: some View {
+        HStack(spacing: 10) {
+            if controller.currentStep == .connect {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("QUOTA DISPLAY")
                         .font(.system(size: 8.5, weight: .bold, design: .rounded))
@@ -253,14 +585,77 @@ struct ConnectionsOnboardingView: View {
                     .background(ThemePalette.chipFill(colorScheme), in: Capsule())
                     .overlay(Capsule().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.6))
                 }
-
-                Spacer()
-
+            } else {
                 Button {
-                    controller.completeAndClose()
+                    controller.previousStep()
+                } label: {
+                    HStack(spacing: 4.5) {
+                        Image(systemName: "arrow.left")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text("Back")
+                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    }
+                    .foregroundStyle(ThemePalette.primaryText(colorScheme))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(ThemePalette.chipFill(colorScheme), in: Capsule())
+                    .overlay(Capsule().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.7))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+
+            Spacer()
+
+            if !controller.isFirstLaunchFlow {
+                Button {
+                    controller.completeAndClose(openStudio: false)
                 } label: {
                     HStack(spacing: 6) {
-                        Text(controller.isFirstLaunchFlow ? "Start Monitoring" : "Done")
+                        Text("Done")
+                            .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 10.5, weight: .bold))
+                    }
+                    .foregroundStyle(ThemePalette.iceWhite)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 9)
+                    .background(
+                        LinearGradient(
+                            colors: [ThemePalette.skyBlue, ThemePalette.hotPink.opacity(0.90)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        in: Capsule()
+                    )
+                    .shadow(color: ThemePalette.skyBlue.opacity(0.32), radius: 8, y: 3)
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            } else if controller.currentStep == .handoff {
+                Button {
+                    controller.completeAndClose(openStudio: true)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "list.bullet.rectangle")
+                            .font(.system(size: 10.5, weight: .semibold))
+                        Text("Try Studio")
+                            .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    }
+                    .foregroundStyle(ThemePalette.skyBlue)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8.5)
+                    .background(ThemePalette.skyBlue.opacity(0.14), in: Capsule())
+                    .overlay(Capsule().strokeBorder(ThemePalette.skyBlue.opacity(0.38), lineWidth: 0.8))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    controller.completeAndClose(openStudio: false)
+                } label: {
+                    HStack(spacing: 6) {
+                        Text("Start Using NotchRelay")
                             .font(.system(size: 12.5, weight: .bold, design: .rounded))
                         Image(systemName: "arrow.right")
                             .font(.system(size: 10.5, weight: .bold))
@@ -277,17 +672,51 @@ struct ConnectionsOnboardingView: View {
                         in: Capsule()
                     )
                     .shadow(color: ThemePalette.skyBlue.opacity(0.32), radius: 8, y: 3)
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            } else {
+                Button {
+                    controller.completeAndClose(openStudio: false)
+                } label: {
+                    Text("Skip")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    controller.nextStep()
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(controller.currentStep == .connect ? "Next: How It Works" : "Next: Context Handoff")
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 10.5, weight: .bold))
+                    }
+                    .foregroundStyle(ThemePalette.iceWhite)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 9)
+                    .background(
+                        LinearGradient(
+                            colors: [ThemePalette.skyBlue, ThemePalette.hotPink.opacity(0.90)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        in: Capsule()
+                    )
+                    .shadow(color: ThemePalette.skyBlue.opacity(0.32), radius: 8, y: 3)
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(20)
-        .frame(width: 516)
-        .background {
-            LiquidGlassSurface(cornerRadius: 28)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
+
+    // MARK: - Provider Card (Step 1)
 
     private func providerCard(_ provider: ProviderStatus) -> some View {
         let isHovered = controller.hoveredAgent == provider.agent
@@ -296,7 +725,6 @@ struct ConnectionsOnboardingView: View {
         let primaryWarning = provider.rateLimitPrimary != nil && bridge.quotaDisplayMode.isWarning(usedPercent: primaryUsed)
 
         return HStack(alignment: .center, spacing: 12) {
-            // Left icon badge
             ZStack {
                 Circle()
                     .fill(
@@ -320,7 +748,6 @@ struct ConnectionsOnboardingView: View {
             }
             .frame(width: 40, height: 40)
 
-            // Center metadata + live quota pills
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Text(provider.displayName)
@@ -350,7 +777,6 @@ struct ConnectionsOnboardingView: View {
 
             Spacer(minLength: 8)
 
-            // Right contextual CTA
             actionButton(for: provider, probing: isProbingPlaceholder)
         }
         .padding(.horizontal, 14)

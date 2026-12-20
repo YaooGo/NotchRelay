@@ -40,6 +40,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self else { return }
             self.handoffStudioController.show(bridge: self.bridge, source: source, target: target)
         }
+        connectionsController.onPreviewHUD = { [weak self] in
+            guard let self else { return }
+            if self.notchController.isTuckedInMenuBar {
+                self.notchController.setTucked(false)
+            }
+            if self.notchController.layoutMode == .dynamicIsland {
+                if self.notchController.usesNativeDynamicIsland {
+                    self.notchController.setLayoutMode(.horizontal)
+                } else {
+                    self.notchController.expand()
+                }
+            } else {
+                self.notchController.setVisible(true)
+            }
+        }
+        connectionsController.onCompleteOnboarding = { [weak self] openStudio in
+            guard let self else { return }
+            if openStudio {
+                self.handoffStudioController.show(bridge: self.bridge)
+            } else {
+                if self.notchController.isTuckedInMenuBar {
+                    self.notchController.setTucked(false)
+                }
+                if self.notchController.layoutMode == .dynamicIsland {
+                    if self.notchController.usesNativeDynamicIsland {
+                        self.notchController.setLayoutMode(.horizontal)
+                    } else {
+                        self.notchController.expand()
+                    }
+                } else {
+                    self.notchController.setVisible(true)
+                }
+                self.bridge.showToast("NotchRelay is ready — click × to retract into Dynamic Island")
+            }
+        }
         notchController.attach(bridge: bridge)
         setupMenuBar()
         observeStatusChanges()
@@ -104,6 +139,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let connectionsItem = NSMenuItem(title: "Connections & Accounts…", action: #selector(openConnectionsAction), keyEquivalent: ",")
         connectionsItem.target = self
         menu.addItem(connectionsItem)
+
+        let guideItem = NSMenuItem(title: "Quick Start Guide…", action: #selector(openQuickStartGuideAction), keyEquivalent: "?")
+        guideItem.target = self
+        menu.addItem(guideItem)
 
         let showRemainingItem = NSMenuItem(title: "Show Remaining Quota (%)", action: #selector(toggleQuotaDisplayModeAction), keyEquivalent: "")
         showRemainingItem.target = self
@@ -452,6 +491,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openConnectionsAction() {
         connectionsController.show(bridge: bridge, isFirstLaunch: false)
+    }
+
+    @objc private func openQuickStartGuideAction() {
+        connectionsController.show(bridge: bridge, isFirstLaunch: true, startStep: .connect)
     }
 
     @objc private func toggleQuotaDisplayModeAction() {
