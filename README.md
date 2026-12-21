@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <sub>macOS 14+ · Apple Silicon · ~7.7 MB · 100% local, zero telemetry, no API keys stored · <a href="README_CN.md">中文文档</a></sub>
+  <sub>macOS 12+ · Apple Silicon &amp; Intel · ~7.7 MB · 100% local, zero telemetry, no API keys stored · <a href="README_CN.md">中文文档</a></sub>
 </p>
 
 <!-- <p align="center"><img src="docs/assets/demo.gif" alt="NotchRelay demo" width="100%" /></p> -->
@@ -38,7 +38,7 @@
 
 ## Install in 1 minute
 
-1. **Download & drag to Applications** — Get the Apple Silicon `.dmg` from [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest) (`macos-arm64.dmg` for macOS 14+, or `macos-arm64-island.dmg` for native Dynamic Island on macOS 27.3+) and drag **NotchRelay.app** into **Applications**.
+1. **Download & drag to Applications** — Get the `.dmg` for your Mac from [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest) (`macos-arm64.dmg` for Apple Silicon on macOS 12+, `macos-x86_64.dmg` for Intel Macs on macOS 12+, or `macos-arm64-island.dmg` for native Dynamic Island on macOS 27.3+) and drag **NotchRelay.app** into **Applications**.
 2. **Clear Gatekeeper quarantine once** — Because this open-source build is ad-hoc signed rather than notarized with a paid Apple Developer certificate, macOS blocks the first launch until you run:
    ```bash
    xattr -cr /Applications/NotchRelay.app
@@ -106,7 +106,7 @@ No location permissions required — NotchRelay follows your local clock (`TimeZ
 
 ### 1. Install macOS App (Recommended — `.dmg`)
 
-1. On Apple Silicon, download the standard installer `NotchRelay-v*-macos-arm64.dmg` for macOS 14+ or `NotchRelay-v*-macos-arm64-island.dmg` for native Dynamic Island on macOS 27.3+ from [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest).
+1. Download the installer for your Mac from [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest): `NotchRelay-v*-macos-arm64.dmg` (Apple Silicon, macOS 12+), `NotchRelay-v*-macos-x86_64.dmg` (Intel, macOS 12+), or `NotchRelay-v*-macos-arm64-island.dmg` (Apple Silicon + macOS 27.3+ native Dynamic Island).
 2. Drag **NotchRelay.app** into **Applications**.
 3. If macOS Gatekeeper warns on first launch (ad-hoc signed open-source build), run once:
    ```bash
@@ -139,12 +139,14 @@ make build-core
 ./dist/notchrelay handoff --from claude --to agy --write-file
 ```
 
-### 3. Build & Run Locally from Source (macOS 14+)
+### 3. Build & Run Locally from Source (macOS 12+)
 
 ```bash
 ./scripts/dev.sh all   # Full verify: Go vet + test -race + CLI smoke + Release .app (with macOS 27.3 Live Activity if SDK installed)
 ./scripts/dev.sh app   # Fast incremental build + launch NotchRelay.app
-make dmg               # Package dist/NotchRelay-v*-macos-arm64.dmg
+make dmg               # Package dist/NotchRelay-v*-macos-arm64.dmg (or host arch)
+make dmg-intel         # Package dist/NotchRelay-v*-macos-x86_64.dmg (Intel macOS 12+)
+make dmg-universal     # Package dist/NotchRelay-v*-macos-universal.dmg (arm64 + x86_64)
 ```
 
 ---
@@ -163,7 +165,7 @@ NotchRelay/
 │       ├── handoff/                         # Clipboard, cached git-clean Terminal/iTerm2 launcher & .md export
 │       ├── usage/                           # Rolling-window aggregator + live quota overlay + --demo
 │       └── config/                          # ~/.config/notchrelay/config.json + env overrides
-├── macos/                                   # Native SwiftUI + AppKit app (macOS 14+)
+├── macos/                                   # Native SwiftUI + AppKit app (macOS 12+)
 │   ├── Package.swift
 │   ├── Assets/AppIconSource.png             # 1024px Liquid Glass fluted-sky orb app icon master
 │   ├── Sources/NotchRelayApp/               # NotchView, GaugeViews, HandoffStudioWindow, ConnectionsWindow, ScreenshotManager, GlobalHotkeyManager, AppLanguage, CircadianSky, CoreBridge
@@ -173,7 +175,7 @@ NotchRelay/
 └── scripts/
     ├── make-icon.swift                      # Generates Apple-grid squircle AppIcon.icns from AppIconSource.png
     ├── build-app.sh                         # Bundles NotchRelay.app + embedded Go CLI
-    ├── build-live-activity.sh               # Compiles & embeds macOS 27.3 Dynamic Island .appex (graceful no-op on macOS 14-26)
+    ├── build-live-activity.sh               # Compiles & embeds macOS 27.3 Dynamic Island .appex (graceful no-op on macOS 12-26)
     └── dev.sh                               # Incremental dev workflow & pre-PR verification
 ```
 

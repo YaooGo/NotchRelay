@@ -9,9 +9,12 @@ if [[ -n "${VERSION:-}" && "${VERSION#v}" != "$RAW_VERSION" ]]; then
   exit 1
 fi
 TAG_VERSION="v${RAW_VERSION#v}"
-ARCH="$(uname -m)"
+ARCH="${NOTCHRELAY_ARCH:-$(uname -m)}"
+if [[ "$ARCH" == "amd64" ]]; then
+  ARCH="x86_64"
+fi
 
-VERSION="${RAW_VERSION}" "$ROOT_DIR/scripts/build-app.sh"
+VERSION="${RAW_VERSION}" NOTCHRELAY_ARCH="${ARCH}" "$ROOT_DIR/scripts/build-app.sh"
 
 STAGE_DIR="$(mktemp -d)"
 trap 'rm -rf "$STAGE_DIR"' EXIT

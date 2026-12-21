@@ -80,8 +80,8 @@ struct HandoffActionsView: View {
             HStack(spacing: 6) {
                 Text(i18n.t(.quickHandoff))
                     .font(.system(size: 8.5, weight: .bold, design: .rounded))
-                    .foregroundStyle(ThemePalette.tertiaryText(colorScheme))
                     .tracking(0.9)
+                    .foregroundStyle(ThemePalette.tertiaryText(colorScheme))
 
                 Spacer()
 
