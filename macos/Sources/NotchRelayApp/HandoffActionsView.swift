@@ -6,31 +6,49 @@ struct HandoffActionsView: View {
     @ObservedObject var bridge: CoreBridge
     @ObservedObject private var i18n = LanguageManager.shared
     var compact: Bool = false
+    var preferredSource: AgentKind? = nil
 
-    private struct HandoffRoute: Identifiable {
-        let source: AgentKind
-        let target: AgentKind
-        let accent: Color
-
-        var id: String { "\(source.rawValue)-\(target.rawValue)" }
-        var title: String { "\(source.shortLabel) → \(target.shortLabel)" }
+    private var selectableAgents: [AgentKind] {
+        let summaries = bridge.report?.agents ?? []
+        let activeKinds = Set(summaries.filter(\.hasActiveQuota).map(\.agent))
+        let activeOrdered = AgentKind.allCases.filter { activeKinds.contains($0) }
+        if activeOrdered.count >= 2 {
+            return activeOrdered
+        }
+        let availableKinds = Set(summaries.filter(\.available).map(\.agent))
+        let availableOrdered = AgentKind.allCases.filter { availableKinds.contains($0) }
+        if availableOrdered.count >= 2 {
+            return availableOrdered
+        }
+        return AgentKind.allCases
     }
 
-    private var availableKinds: Set<AgentKind> {
-        Set((bridge.report?.agents ?? []).filter(\.hasActiveQuota).map(\.agent))
+    private var sourceAgent: AgentKind {
+        bridge.resolvedHandoffSource(preferred: preferredSource, available: selectableAgents)
     }
 
-    private var availableRoutes: [HandoffRoute] {
-        let candidates: [HandoffRoute] = [
-            HandoffRoute(source: .agy, target: .codex, accent: ThemePalette.skyBlue),
-            HandoffRoute(source: .codex, target: .claude, accent: ThemePalette.hotPink),
-            HandoffRoute(source: .agy, target: .claude, accent: ThemePalette.hotPink),
-        ]
-        return Array(
-            candidates
-                .filter { availableKinds.contains($0.source) && availableKinds.contains($0.target) }
-                .prefix(2)
-        )
+    private var targetAgents: [AgentKind] {
+        selectableAgents.filter { $0 != sourceAgent }
+    }
+
+    private var sourceSession: SessionMeta? {
+        if let summary = bridge.report?.agents.first(where: { $0.agent == sourceAgent }),
+           let latest = summary.latestSession {
+            return latest
+        }
+        if let active = bridge.report?.activeSession, active.agent == sourceAgent {
+            return active
+        }
+        return nil
+    }
+
+    private var sourceContextCaption: String? {
+        guard let session = sourceSession else { return nil }
+        if let ws = session.workspace, !ws.isEmpty {
+            return Formatters.shortWorkspace(ws)
+        }
+        let title = session.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return title.isEmpty ? nil : title
     }
 
     var body: some View {
@@ -77,6 +95,7 @@ struct HandoffActionsView: View {
                 .help("Open Context Handoff Studio to migrate your session with preview & notes")
             }
 
+            // Header row: title + Studio + Copy/Terminal mode switch
             HStack(spacing: 6) {
                 Text(i18n.t(.quickHandoff))
                     .font(.system(size: 8.5, weight: .bold, design: .rounded))
@@ -86,7 +105,7 @@ struct HandoffActionsView: View {
                 Spacer()
 
                 Button {
-                    bridge.onOpenHandoffStudio?(nil, nil)
+                    bridge.onOpenHandoffStudio?(sourceAgent, targetAgents.first)
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: "list.bullet.rectangle")
@@ -107,30 +126,147 @@ struct HandoffActionsView: View {
                 modeToggle
             }
 
+            // Row 1: User-selectable source ("Where I'm currently chatting")
             HStack(spacing: 6) {
-                ForEach(availableRoutes) { route in
+                Text(i18n.t(.fromLabel))
+                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                    .tracking(0.6)
+                    .foregroundStyle(ThemePalette.tertiaryText(colorScheme))
+
+                sourceSelectorStrip
+
+                Spacer(minLength: 4)
+
+                if !compact, let caption = sourceContextCaption {
+                    Button {
+                        bridge.onOpenHandoffStudio?(sourceAgent, targetAgents.first)
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "text.bubble")
+                                .font(.system(size: 8))
+                            Text(caption)
+                                .font(.system(size: 9.5, weight: .medium))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                        .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(ThemePalette.chipFill(colorScheme).opacity(0.6), in: Capsule())
+                        .frame(maxWidth: 150, alignment: .trailing)
+                    }
+                    .buttonStyle(.plain)
+                    .help("\(caption)\nLatest \(sourceAgent.displayName) session · Click to pick another session in Studio")
+                }
+            }
+
+            // Row 2: User-selectable targets ("Where I want to go")
+            HStack(spacing: 6) {
+                if !compact {
+                    Text(i18n.t(.toLabel))
+                        .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                        .tracking(0.6)
+                        .foregroundStyle(ThemePalette.tertiaryText(colorScheme))
+                }
+
+                ForEach(targetAgents) { target in
+                    let supportsTerm = (target == .codex || target == .claude)
+                    let label = targetAgents.count == 1
+                        ? "\(sourceAgent.shortLabel) → \(target.shortLabel)"
+                        : "→ \(target.shortLabel)"
                     actionButton(
-                        title: route.title,
-                        accent: route.accent,
-                        supportsTerminal: true
+                        title: label,
+                        accent: ThemePalette.accentColor(for: target),
+                        supportsTerminal: supportsTerm,
+                        target: target
                     ) {
-                        trigger(route.source, to: route.target)
+                        trigger(sourceAgent, to: target)
                     }
                 }
 
-                actionButton(
-                    title: compact ? i18n.t(.copy) : i18n.t(.copyActive),
-                    systemIcon: "doc.on.doc",
-                    accent: ThemePalette.primaryText(colorScheme),
-                    supportsTerminal: false
-                ) {
-                    Task { await bridge.triggerHandoff(from: nil, to: nil, openTerminalOverride: false) }
-                }
+                copySourceButton
             }
         }
     }
 
+    private var sourceSelectorStrip: some View {
+        HStack(spacing: 2) {
+            ForEach(selectableAgents) { kind in
+                let isSelected = (sourceAgent == kind)
+                let isActiveChat = (bridge.report?.activeSession?.agent == kind)
+                Button {
+                    withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) {
+                        bridge.selectedHandoffSource = kind
+                    }
+                } label: {
+                    HStack(spacing: 3.5) {
+                        if isActiveChat {
+                            Circle()
+                                .fill(isSelected ? ThemePalette.iceWhite : ThemePalette.accentColor(for: kind))
+                                .frame(width: 4.5, height: 4.5)
+                        }
+                        Text(kind.shortLabel)
+                            .font(.system(size: 9.5, weight: isSelected ? .bold : .medium))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(isSelected ? ThemePalette.iceWhite : ThemePalette.secondaryText(colorScheme))
+                    .padding(.horizontal, compact ? 7 : 8)
+                    .padding(.vertical, 3)
+                    .background(
+                        isSelected
+                            ? AnyShapeStyle(ThemePalette.accentColor(for: kind))
+                            : AnyShapeStyle(Color.clear),
+                        in: Capsule()
+                    )
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help(
+                    isActiveChat
+                        ? "Hand off from \(kind.displayName) (most recent chat)"
+                        : "Hand off from \(kind.displayName)"
+                )
+            }
+        }
+        .padding(2)
+        .background(ThemePalette.chipFill(colorScheme), in: Capsule())
+        .overlay(Capsule().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.6))
+    }
+
+    private var copySourceButton: some View {
+        Button {
+            Task { await bridge.triggerHandoff(from: sourceAgent, to: nil, openTerminalOverride: false) }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "doc.on.doc")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(ThemePalette.primaryText(colorScheme).opacity(0.85))
+                if !compact {
+                    Text(i18n.t(.copy))
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(ThemePalette.primaryText(colorScheme))
+                        .lineLimit(1)
+                }
+            }
+            .padding(.vertical, 7)
+            .padding(.horizontal, compact ? 9 : 11)
+            .background(ThemePalette.chipFill(colorScheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.7)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help("Copy distilled \(sourceAgent.displayName) session to clipboard")
+    }
+
     private func trigger(_ source: AgentKind, to target: AgentKind) {
+        let supportsTerminal = (target == .codex || target == .claude)
+        guard supportsTerminal else {
+            Task { await bridge.triggerHandoff(from: source, to: target, openTerminalOverride: false) }
+            return
+        }
         let invert = NSEvent.modifierFlags.contains(.option)
         let openTerm = invert ? !bridge.launchInTerminal : bridge.launchInTerminal
         Task { await bridge.triggerHandoff(from: source, to: target, openTerminalOverride: openTerm) }
@@ -183,28 +319,22 @@ struct HandoffActionsView: View {
 
     private func actionButton(
         title: String,
-        systemIcon: String? = nil,
         accent: Color,
         supportsTerminal: Bool,
+        target: AgentKind,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 4.5) {
-                if let systemIcon {
-                    Image(systemName: systemIcon)
-                        .font(.system(size: 9.5, weight: .semibold))
-                        .foregroundStyle(accent.opacity(0.85))
-                } else {
-                    Circle()
-                        .fill(accent)
-                        .frame(width: 5.5, height: 5.5)
-                }
+                Circle()
+                    .fill(accent)
+                    .frame(width: 5.5, height: 5.5)
                 Text(title)
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(ThemePalette.primaryText(colorScheme))
                     .lineLimit(1)
-                if supportsTerminal && bridge.launchInTerminal {
-                    Image(systemName: "terminal")
+                if bridge.launchInTerminal {
+                    Image(systemName: supportsTerminal ? "terminal" : "doc.on.doc")
                         .font(.system(size: 8.5, weight: .semibold))
                         .foregroundStyle(ThemePalette.secondaryText(colorScheme))
                 }
@@ -220,6 +350,10 @@ struct HandoffActionsView: View {
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
-        .help(supportsTerminal ? "Click to hand off · ⌥Click to toggle Terminal launch" : "Copy distilled handoff bundle to clipboard")
+        .help(
+            supportsTerminal
+                ? "Hand off \(sourceAgent.shortLabel) → \(target.shortLabel) · ⌥Click to toggle Terminal launch"
+                : "Copy \(sourceAgent.shortLabel) → \(target.shortLabel) handoff prompt to clipboard (paste in \(target.displayName))"
+        )
     }
 }

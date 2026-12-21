@@ -64,6 +64,21 @@ final class CoreBridge: ObservableObject {
             }
         }
     }
+    /// User-chosen source agent in Quick Handoff (`nil` follows the most recently active or inspected agent).
+    @Published var selectedHandoffSource: AgentKind?
+
+    func resolvedHandoffSource(preferred: AgentKind? = nil, available: [AgentKind]) -> AgentKind {
+        if let chosen = selectedHandoffSource, available.contains(chosen) {
+            return chosen
+        }
+        if let preferred, available.contains(preferred) {
+            return preferred
+        }
+        if let active = report?.activeSession?.agent, available.contains(active) {
+            return active
+        }
+        return available.first ?? .agy
+    }
 
     func resolvedIslandAgent(from availableAgents: [UsageSummary]) -> AgentKind {
         if let pinned = pinnedIslandAgent,

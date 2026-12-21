@@ -604,10 +604,12 @@ final class NotchWindowController: ObservableObject {
                     topBandHeight: topInset
                 )
             } else if gap > 145 {
+                // Classic top-edge-attached MacBook Pro / Air notch: match full `safeAreaInsets.top`
+                // height so the side ears flush-align vertically with the physical hardware notch.
                 return DisplayCutoutGeometry(
                     kind: .classicNotch,
                     pillWidth: gap,
-                    pillHeight: max(28, topInset - 4),
+                    pillHeight: max(28, topInset),
                     pillTopInset: 0,
                     topBandHeight: topInset
                 )

@@ -19,6 +19,8 @@ final class HandoffStudioController: NSObject, ObservableObject, NSWindowDelegat
         let available = (bridge.report?.agents ?? []).filter(\.hasActiveQuota).map(\.agent)
         if let source {
             self.sourceAgent = source
+        } else if let chosen = bridge.selectedHandoffSource {
+            self.sourceAgent = chosen
         } else if let active = bridge.report?.activeSession?.agent {
             self.sourceAgent = active
         } else if let first = available.first {
@@ -430,25 +432,27 @@ struct HandoffStudioView: View {
 
             // Footer Delivery Actions
             HStack(spacing: 8) {
-                Button {
-                    controller.executeDelivery(openTerminal: false, writeFile: false)
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "doc.on.doc")
-                            .font(.system(size: 10.5, weight: .semibold))
-                        Text(i18n.t(.copyPrompt))
-                            .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                if canLaunchTerminal {
+                    Button {
+                        controller.executeDelivery(openTerminal: false, writeFile: false)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "doc.on.doc")
+                                .font(.system(size: 10.5, weight: .semibold))
+                            Text(i18n.t(.copyPrompt))
+                                .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                        }
+                        .foregroundStyle(ThemePalette.primaryText(colorScheme))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8.5)
+                        .background(ThemePalette.chipFill(colorScheme), in: Capsule())
+                        .overlay(Capsule().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.7))
+                        .contentShape(Capsule())
                     }
-                    .foregroundStyle(ThemePalette.primaryText(colorScheme))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8.5)
-                    .background(ThemePalette.chipFill(colorScheme), in: Capsule())
-                    .overlay(Capsule().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.7))
-                    .contentShape(Capsule())
+                    .buttonStyle(.plain)
+                    .disabled(bridge.handoffPreview == nil)
+                    .help("Copy clean Markdown bundle to clipboard (paste into Orca, Codex App, or any chat)")
                 }
-                .buttonStyle(.plain)
-                .disabled(bridge.handoffPreview == nil)
-                .help("Copy clean Markdown bundle to clipboard (paste into Orca, Codex App, or any chat)")
 
                 Button {
                     controller.executeDelivery(openTerminal: false, writeFile: true)
@@ -499,6 +503,33 @@ struct HandoffStudioView: View {
                     .buttonStyle(.plain)
                     .disabled(bridge.handoffPreview == nil)
                     .help("Launch \(controller.targetAgent.displayName) in Terminal/iTerm2 with this context (keeps git status clean)")
+                } else {
+                    Button {
+                        controller.executeDelivery(openTerminal: false, writeFile: false)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "doc.on.doc.fill")
+                                .font(.system(size: 10.5, weight: .bold))
+                            Text(i18n.t(.pasteInAgy))
+                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                        }
+                        .foregroundStyle(ThemePalette.iceWhite)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 9)
+                        .background(
+                            LinearGradient(
+                                colors: [ThemePalette.skyBlue, ThemePalette.hotPink.opacity(0.90)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            in: Capsule()
+                        )
+                        .shadow(color: ThemePalette.skyBlue.opacity(0.34), radius: 8, y: 3)
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(bridge.handoffPreview == nil)
+                    .help("Copy clean Markdown bundle to clipboard and paste into Antigravity")
                 }
             }
         }

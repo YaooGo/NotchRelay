@@ -174,17 +174,29 @@ struct NotchView: View {
                         .padding(.top, cutout.expandedCardTopY)
                 }
 
-                // Top: Solid #000000 compact Dynamic Island pill seamlessly absorbing the hardware pill.
+                // Top: Solid #000000 compact Dynamic Island pill (or flush top-edge classic MacBook notch).
                 ZStack {
-                    Capsule(style: .continuous)
-                        .fill(Color.black)
-                        .overlay(
-                            Capsule(style: .continuous)
-                                .strokeBorder(
-                                    ThemePalette.iceWhite.opacity(controller.isHoveringPill ? 0.22 : 0.08),
-                                    lineWidth: 0.6
-                                )
-                        )
+                    if cutout.kind == .classicNotch {
+                        ClassicNotchShape()
+                            .fill(Color.black)
+                            .overlay(
+                                ClassicNotchEdgeStroke()
+                                    .stroke(
+                                        ThemePalette.iceWhite.opacity(controller.isHoveringPill ? 0.22 : 0.0),
+                                        lineWidth: 0.7
+                                    )
+                            )
+                    } else {
+                        Capsule(style: .continuous)
+                            .fill(Color.black)
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(
+                                        ThemePalette.iceWhite.opacity(controller.isHoveringPill ? 0.22 : 0.08),
+                                        lineWidth: 0.6
+                                    )
+                            )
+                    }
 
                     DynamicIslandCompactContent(
                         cutout: cutout,
@@ -195,13 +207,17 @@ struct NotchView: View {
                     )
                 }
                 .frame(width: cutout.compactPillWidth, height: cutout.pillHeight)
-                .contentShape(Capsule())
+                .contentShape(Rectangle())
                 .scaleEffect(
-                    x: pillHoverScale - pillStretch * 0.35,
-                    y: pillHoverScale + pillStretch,
+                    x: cutout.kind == .classicNotch ? 1.0 : (pillHoverScale - pillStretch * 0.35),
+                    y: cutout.kind == .classicNotch ? (1.0 + pillStretch * 0.5) : (pillHoverScale + pillStretch),
                     anchor: .top
                 )
-                .shadow(color: Color.black.opacity(0.24), radius: 6, y: 2)
+                .shadow(
+                    color: Color.black.opacity(cutout.kind == .classicNotch ? 0.16 : 0.24),
+                    radius: cutout.kind == .classicNotch ? 4 : 6,
+                    y: 2
+                )
                 .padding(.top, cutout.pillTopInset)
                 .onHover { hovering in
                     controller.isHoveringPill = hovering
@@ -255,6 +271,7 @@ struct NotchView: View {
                                     .font(.system(size: 10, weight: .medium))
                                     .foregroundStyle(ThemePalette.secondaryText(colorScheme))
                                     .lineLimit(1)
+                                    .truncationMode(.middle)
                             }
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -262,10 +279,11 @@ struct NotchView: View {
                                 controller.isHoveringWorkspace ? ThemePalette.chipFill(colorScheme) : Color.clear,
                                 in: Capsule()
                             )
+                            .frame(maxWidth: 128, alignment: .leading)
                         }
                         .buttonStyle(.plain)
                         .onHover { controller.isHoveringWorkspace = $0 }
-                        .help("Click to open workspace in Finder · ⌥Click to copy path")
+                        .help("\(ws)\nClick to open workspace in Finder · ⌥Click to copy path")
                     }
                 }
 
@@ -315,7 +333,7 @@ struct NotchView: View {
             Divider()
                 .overlay(ThemePalette.divider(colorScheme))
 
-            HandoffActionsView(bridge: bridge, compact: false)
+            HandoffActionsView(bridge: bridge, compact: false, preferredSource: controller.selectedAgent)
 
             if let toast = bridge.toastMessage {
                 toastBanner(toast)
@@ -394,6 +412,7 @@ struct NotchView: View {
                                     .font(.system(size: 10, weight: .medium))
                                     .foregroundStyle(ThemePalette.secondaryText(colorScheme))
                                     .lineLimit(1)
+                                    .truncationMode(.middle)
                             }
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -401,10 +420,11 @@ struct NotchView: View {
                                 controller.isHoveringWorkspace ? ThemePalette.chipFill(colorScheme) : Color.clear,
                                 in: Capsule()
                             )
+                            .frame(maxWidth: 128, alignment: .leading)
                         }
                         .buttonStyle(.plain)
                         .onHover { controller.isHoveringWorkspace = $0 }
-                        .help("Click to open workspace in Finder · ⌥Click to copy path")
+                        .help("\(ws)\nClick to open workspace in Finder · ⌥Click to copy path")
                     }
                 }
 
@@ -465,7 +485,7 @@ struct NotchView: View {
                 Divider()
                     .overlay(ThemePalette.divider(colorScheme))
 
-                HandoffActionsView(bridge: bridge, compact: false)
+                HandoffActionsView(bridge: bridge, compact: false, preferredSource: controller.selectedAgent)
             }
 
             if let toast = bridge.toastMessage {

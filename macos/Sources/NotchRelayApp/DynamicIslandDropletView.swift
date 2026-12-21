@@ -30,13 +30,14 @@ struct DisplayCutoutGeometry: Equatable, Sendable {
     )
 
     /// Width of the compact active Dynamic Island capsule (leading ear + camera dead-zone + trailing ear),
-    /// matching macOS 27's native Dynamic Island pill proportions (like NetEase Cloud Music).
+    /// matching macOS 27's native Dynamic Island pill proportions (like NetEase Cloud Music)
+    /// and giving classic top-edge MacBook notches clean symmetrical side ears.
     var compactPillWidth: CGFloat {
         switch kind {
         case .floatingPill:
             return max(pillWidth + 96, 156)
         case .classicNotch:
-            return max(pillWidth + 88, 260)
+            return max(pillWidth + 112, 296)
         case .virtualPill:
             return 148
         }
@@ -48,7 +49,7 @@ struct DisplayCutoutGeometry: Equatable, Sendable {
         case .floatingPill:
             return max(pillWidth + 14, 72)
         case .classicNotch:
-            return max(pillWidth + 12, 180)
+            return max(pillWidth + 8, 180)
         case .virtualPill:
             return 16
         }
@@ -58,9 +59,81 @@ struct DisplayCutoutGeometry: Equatable, Sendable {
         pillTopInset + pillHeight
     }
 
-    /// Y coordinate where the Liquid Glass card rests cleanly underneath the floating black pill.
+    /// Y coordinate where the Liquid Glass card rests cleanly underneath the black notch / pill.
     var expandedCardTopY: CGFloat {
-        pillBottomY + 14
+        switch kind {
+        case .classicNotch:
+            return pillBottomY + 10
+        case .floatingPill, .virtualPill:
+            return pillBottomY + 14
+        }
+    }
+}
+
+/// Authentic top-edge-attached MacBook notch silhouette (macOS 12+ compatible):
+/// flush flat top bezel edge with subtle outward concave shoulder fillets and smooth bottom corners.
+struct ClassicNotchShape: Shape {
+    var topEarRadius: CGFloat = 6
+    var bottomRadius: CGFloat = 11
+
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        let tr = min(topEarRadius, w * 0.12, h * 0.35)
+        let br = min(bottomRadius, max(0, (w - tr * 2) * 0.35), max(0, h - tr))
+
+        var p = Path()
+        p.move(to: CGPoint(x: 0, y: 0))
+        // Top-left concave outer shoulder flaring seamlessly into the top screen bezel
+        p.addQuadCurve(
+            to: CGPoint(x: tr, y: tr),
+            control: CGPoint(x: tr, y: 0)
+        )
+        p.addLine(to: CGPoint(x: tr, y: h - br))
+        // Bottom-left rounded corner
+        p.addQuadCurve(
+            to: CGPoint(x: tr + br, y: h),
+            control: CGPoint(x: tr, y: h)
+        )
+        p.addLine(to: CGPoint(x: w - tr - br, y: h))
+        // Bottom-right rounded corner
+        p.addQuadCurve(
+            to: CGPoint(x: w - tr, y: h - br),
+            control: CGPoint(x: w - tr, y: h)
+        )
+        p.addLine(to: CGPoint(x: w - tr, y: tr))
+        // Top-right concave outer shoulder flaring seamlessly into the top screen bezel
+        p.addQuadCurve(
+            to: CGPoint(x: w, y: 0),
+            control: CGPoint(x: w - tr, y: 0)
+        )
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// Open bottom + side contour for `ClassicNotchShape` so hovering highlights the notch perimeter
+/// without ever drawing a hairline across the top hardware bezel (`y = 0`).
+struct ClassicNotchEdgeStroke: Shape {
+    var topEarRadius: CGFloat = 6
+    var bottomRadius: CGFloat = 11
+
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        let tr = min(topEarRadius, w * 0.12, h * 0.35)
+        let br = min(bottomRadius, max(0, (w - tr * 2) * 0.35), max(0, h - tr))
+
+        var p = Path()
+        p.move(to: CGPoint(x: 0, y: 0))
+        p.addQuadCurve(to: CGPoint(x: tr, y: tr), control: CGPoint(x: tr, y: 0))
+        p.addLine(to: CGPoint(x: tr, y: h - br))
+        p.addQuadCurve(to: CGPoint(x: tr + br, y: h), control: CGPoint(x: tr, y: h))
+        p.addLine(to: CGPoint(x: w - tr - br, y: h))
+        p.addQuadCurve(to: CGPoint(x: w - tr, y: h - br), control: CGPoint(x: w - tr, y: h))
+        p.addLine(to: CGPoint(x: w - tr, y: tr))
+        p.addQuadCurve(to: CGPoint(x: w, y: 0), control: CGPoint(x: w - tr, y: 0))
+        return p
     }
 }
 
@@ -369,6 +442,9 @@ struct DynamicIslandCompactContent: View {
     }
 
     var body: some View {
+        let isClassicNotch = (cutout.kind == .classicNotch)
+        let leadingPad: CGFloat = isClassicNotch ? 13 : 8
+        let trailingPad: CGFloat = isClassicNotch ? 13 : 9
         let earWidth = max((cutout.compactPillWidth - cutout.cameraClearanceWidth) / 2.0, 38)
 
         HStack(spacing: 0) {
@@ -376,12 +452,12 @@ struct DynamicIslandCompactContent: View {
             HStack(spacing: 4) {
                 compactMiniRing
             }
+            .padding(.leading, leadingPad)
             .frame(width: earWidth, alignment: .leading)
-            .padding(.leading, 8)
 
-            // Center dead-zone: sits cleanly over the hardware Dynamic Island camera cutout
+            // Center dead-zone: sits cleanly over the hardware Dynamic Island / Notch camera cutout
             Color.clear
-                .frame(width: max(cutout.cameraClearanceWidth - 16, 48))
+                .frame(width: cutout.cameraClearanceWidth)
 
             // Trailing ear: bold tabular percentage
             HStack(spacing: 4) {
@@ -401,8 +477,8 @@ struct DynamicIslandCompactContent: View {
                         .foregroundStyle(ThemePalette.iceWhite.opacity(0.55))
                 }
             }
+            .padding(.trailing, trailingPad)
             .frame(width: earWidth, alignment: .trailing)
-            .padding(.trailing, 9)
         }
         .frame(width: cutout.compactPillWidth, height: cutout.pillHeight)
     }
