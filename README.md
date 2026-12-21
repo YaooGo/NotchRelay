@@ -81,7 +81,7 @@ No location permissions required — NotchRelay follows your local clock (`TimeZ
 
 ### 1. Install macOS App (Recommended — `.dmg`)
 
-1. Download **`NotchRelay-v*-macos-arm64.dmg`** from [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest).
+1. On Apple Silicon, download the standard installer `NotchRelay-v*-macos-arm64.dmg` for macOS 14+ or `NotchRelay-v*-macos-arm64-island.dmg` for native Dynamic Island on macOS 27.3+ from [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest).
 2. Drag **NotchRelay.app** into **Applications**.
 3. If macOS Gatekeeper warns on first launch (ad-hoc signed open-source build), run once:
    ```bash

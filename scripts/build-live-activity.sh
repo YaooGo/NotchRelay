@@ -32,8 +32,8 @@ else
   fi
 fi
 
-if [ -z "$SDK_PATH" ] || [ -z "$SWIFTC_BIN" ]; then
-  echo "==> Skipping native macOS 27.3 Dynamic Island extension (macOS 27.3+ SDK not installed)"
+if [ "${NOTCHRELAY_COMPAT:-0}" = 1 ] || [ -z "$SDK_PATH" ] || [ -z "$SWIFTC_BIN" ]; then
+  echo "==> Skipping native macOS 27.3 Dynamic Island extension (compatibility build)"
   if command -v codesign >/dev/null 2>&1; then
     SIGN_ID="${NOTCHRELAY_SIGN_IDENTITY:-}"
     if [ -z "$SIGN_ID" ]; then
@@ -50,6 +50,9 @@ fi
 
 echo "==> Embedding native macOS 27.3 Dynamic Island (ActivityKit + WidgetKit)..."
 
+HOST_PLIST="$APP_DIR/Contents/Info.plist"
+SHORT_VERSION="$(plutil -extract CFBundleShortVersionString raw "$HOST_PLIST")"
+BUILD_NUMBER="$(plutil -extract CFBundleVersion raw "$HOST_PLIST")"
 OPT_FLAG="-Onone"
 if [ "$BUILD_CONFIG" = "release" ]; then
   OPT_FLAG="-O"
@@ -83,7 +86,7 @@ ln -s Versions/Current/NotchRelayIslandKit "$FW_DIR/NotchRelayIslandKit"
 ln -s Versions/Current/Modules "$FW_DIR/Modules"
 ln -s Versions/Current/Resources "$FW_DIR/Resources"
 
-cat > "$FW_DIR/Versions/A/Resources/Info.plist" <<'PLIST'
+cat > "$FW_DIR/Versions/A/Resources/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -97,9 +100,9 @@ cat > "$FW_DIR/Versions/A/Resources/Info.plist" <<'PLIST'
     <key>CFBundlePackageType</key>
     <string>FMWK</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0</string>
+    <string>${SHORT_VERSION}</string>
     <key>CFBundleVersion</key>
-    <string>8</string>
+    <string>${BUILD_NUMBER}</string>
 </dict>
 </plist>
 PLIST
@@ -124,7 +127,7 @@ PLIST
   "$LIVE_DIR/NotchRelayLiveExtension/NotchRelayLiveExtension.swift" \
   -o "$APPEX_DIR/Contents/MacOS/NotchRelayLiveExtension"
 
-cat > "$APPEX_DIR/Contents/Info.plist" <<'PLIST'
+cat > "$APPEX_DIR/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -144,13 +147,13 @@ cat > "$APPEX_DIR/Contents/Info.plist" <<'PLIST'
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0</string>
+    <string>${SHORT_VERSION}</string>
     <key>CFBundleSupportedPlatforms</key>
     <array>
         <string>MacOSX</string>
     </array>
     <key>CFBundleVersion</key>
-    <string>8</string>
+    <string>${BUILD_NUMBER}</string>
     <key>LSMinimumSystemVersion</key>
     <string>27.3</string>
     <key>NSSupportsLiveActivities</key>
@@ -186,13 +189,11 @@ PLIST
 
 chmod +x "$APP_DIR/Contents/MacOS/NotchRelay" "$APPEX_DIR/Contents/MacOS/NotchRelayLiveExtension"
 
-# 4. Ensure host Info.plist declares Live Activities, version bump, + notchrelay:// URL scheme.
+# 4. Ensure host Info.plist declares Live Activities, + notchrelay:// URL scheme.
 # Remove LSUIElement from Info.plist when embedding Live Activities so macOS `chronod` caches
 # the WidgetKit extension cleanly (NotchRelayApp still runs as `.accessory` in code with no Dock icon).
-HOST_PLIST="$APP_DIR/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :LSMinimumSystemVersion 27.3" "$HOST_PLIST"
 /usr/libexec/PlistBuddy -c "Delete :LSUIElement" "$HOST_PLIST" 2>/dev/null || true
-/usr/libexec/PlistBuddy -c "Set :CFBundleVersion 306" "$HOST_PLIST" 2>/dev/null || \
-  /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string 306" "$HOST_PLIST"
 /usr/libexec/PlistBuddy -c "Delete :NSSupportsLiveActivities" "$HOST_PLIST" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :NSSupportsLiveActivities bool true" "$HOST_PLIST"
 /usr/libexec/PlistBuddy -c "Delete :NSSupportsLiveActivitiesFrequentUpdates" "$HOST_PLIST" 2>/dev/null || true

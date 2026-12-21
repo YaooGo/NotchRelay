@@ -8,7 +8,11 @@ CONTENTS_DIR="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
 
-RAW_VERSION="${VERSION:-0.1.0}"
+RAW_VERSION="$(cat "$ROOT_DIR/core/cmd/notchrelay/VERSION")"
+if [[ -n "${VERSION:-}" && "${VERSION#v}" != "$RAW_VERSION" ]]; then
+  echo "Expected v$RAW_VERSION, got $VERSION" >&2
+  exit 1
+fi
 BUNDLE_VERSION="${RAW_VERSION#v}"
 
 echo "==> Building Go core CLI (notchrelay ${BUNDLE_VERSION})..."
@@ -70,7 +74,7 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
         <string>MacOSX</string>
     </array>
     <key>CFBundleVersion</key>
-    <string>300</string>
+    <string>1000</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>

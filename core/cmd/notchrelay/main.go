@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -24,7 +25,10 @@ import (
 	"github.com/YaooGo/NotchRelay/core/internal/usage"
 )
 
-const version = "0.1.0-alpha"
+//go:embed VERSION
+var rawVersion string
+
+var version = strings.TrimSpace(rawVersion)
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout, os.Stderr); err != nil {

@@ -81,7 +81,7 @@
 
 ### 1. 安装 macOS 客户端（推荐：下载 `.dmg`）
 
-1. 前往 [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest) 下载最新的 **`NotchRelay-v*-macos-arm64.dmg`**；
+1. 前往 [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest) 下载 Apple Silicon 安装包。macOS 14+ 请选择标准版 `NotchRelay-v*-macos-arm64.dmg`，macOS 27.3+ 如需原生灵动岛请选择 `NotchRelay-v*-macos-arm64-island.dmg`。
 2. 双击打开 `.dmg`，将 **NotchRelay.app** 拖入 **Applications（应用程序）**；
 3. 开源版采用 Ad-hoc 签名，首次打开若提示「无法验证开发者」，执行一次即可：
    ```bash

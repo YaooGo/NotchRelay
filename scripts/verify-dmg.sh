@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+version="$(cat "$ROOT_DIR/core/cmd/notchrelay/VERSION")"
+dmg="${1:?Specify the installer path}"
+hdiutil verify "$dmg"
+mount_dir="$(mktemp -d)"
+trap 'hdiutil detach "$mount_dir" >/dev/null || true; rmdir "$mount_dir"' EXIT
+hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$dmg"
+app="$mount_dir/NotchRelay.app"
+codesign --verify --deep --strict --verbose "$app"
+plist="$app/Contents/Info.plist"
+test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$version"
+test "$(xcrun vtool -show-build "$app/Contents/MacOS/NotchRelay" | awk '/minos/{print $2}')" = "$(plutil -extract LSMinimumSystemVersion raw "$plist")"
+lipo -verify_arch arm64 "$app/Contents/MacOS/NotchRelay"
+lipo -verify_arch arm64 "$app/Contents/Resources/notchrelay"
+extension="$app/Contents/PlugIns/NotchRelayLiveExtension.appex"
+if [[ "$dmg" != *-island.dmg ]]; then
+  test ! -d "$extension"
+  test "$(plutil -extract LSMinimumSystemVersion raw "$plist")" = 14.0
+  echo "Verified standard NotchRelay $version"
+  exit 0
+fi
+test "$(plutil -extract LSMinimumSystemVersion raw "$plist")" = 27.3
+framework="$app/Contents/Frameworks/NotchRelayIslandKit.framework"
+for binary in "$extension/Contents/MacOS/NotchRelayLiveExtension" "$framework/NotchRelayIslandKit"; do
+  test -x "$binary"
+  lipo -verify_arch arm64 "$binary"
+done
+for plist in "$extension/Contents/Info.plist" "$framework/Resources/Info.plist"; do
+  test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$version"
+done
+echo "Verified NotchRelay $version with native Live Activity support"
