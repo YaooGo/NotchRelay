@@ -5,22 +5,47 @@
 <h1 align="center">NotchRelay</h1>
 
 <p align="center">
-  <a href="https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml"><img src="https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
-  <a href="https://github.com/YaooGo/NotchRelay/releases/latest"><img src="https://img.shields.io/badge/macOS-14%2B%20%7C%2027.3%20%E7%81%B5%E5%8A%A8%E5%B2%9B-0593C6.svg" alt="macOS 14+ | 27.3 灵动岛" /></a>
+  <strong>把 AI 编程额度，塞进 Mac 的灵动岛。</strong>
 </p>
 
 <p align="center">
-  <strong>面向 Antigravity · Codex CLI · Claude Code 的实时额度监控与零摩擦上下文交接引擎 — 深度融入 macOS 原生灵动岛与 Apple Liquid Glass。</strong>
+  换了带灵动岛的 Mac，觉得灵动岛不能白白浪费，于是把 <strong>Antigravity (AGY)</strong>、<strong>Codex CLI</strong> 和 <strong>Claude Code</strong> 的实时额度直接放进了灵动岛里——抬头一眼就知道还剩多少。顺手加了个 <code>⌥A</code> 快捷截图，不用再单独装截图插件。
 </p>
 
 <p align="center">
-  <a href="README.md">English README</a> · <a href="DESIGN.md">技术设计文档 (DESIGN.md)</a> · <a href="https://github.com/YaooGo/NotchRelay/releases/latest">Releases 下载</a>
+  <a href="https://github.com/YaooGo/NotchRelay/releases/latest"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD_macOS_%E7%89%88-%E6%9C%80%E6%96%B0%E5%8F%91%E8%A1%8C%E7%89%88-0593C6?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="下载 macOS 版" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="License: MIT" /></a>
+  <a href="https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/YaooGo/NotchRelay/ci.yml?branch=main&amp;style=for-the-badge&amp;label=CI" alt="CI" /></a>
 </p>
+
+<p align="center">
+  <sub>macOS 14+ · Apple Silicon · 约 7.7 MB · 100% 本地运行、零遥测、不存 API Key · <a href="README.md">English README</a></sub>
+</p>
+
+<!-- <p align="center"><img src="docs/assets/demo.gif" alt="NotchRelay demo" width="100%" /></p> -->
 
 <p align="center">
   <img src="docs/assets/hero-showcase.svg" alt="NotchRelay 原生 macOS 灵动岛、横屏长虹毛玻璃条与首次连接引导" width="100%" />
 </p>
+
+## 为什么用 NotchRelay
+
+👀 **抬头看清 `5h` / `7d` 真实额度** — 并发调用 **Antigravity (AGY)**、**Codex CLI** 与 **Claude Code** 官方本地 CLI，把真实剩余 `5h` / `7d` 额度与重置倒计时直接放进灵动岛和液态毛玻璃悬浮面板。
+
+🔁 **低额度一键上下文接力** — 任一工具剩余额度 **≤15%**（且另一工具 ≥30%）时自动弹出接力提醒；一键蒸馏当前任务、git 改动与涉及文件（< 6 KB），直接复制或拉起另一个工具无缝续写。
+
+📸 **顺手彩蛋：`⌥A` 快捷截图** — 任意界面按 **`⌥A`** 框选截屏（按 `Space` 切窗口），无损 Retina 图像直接进剪贴板、**`⌘V`** 秒粘贴，还带不抢焦点的毛玻璃预览与贴图置顶。
+
+## 1 分钟装好
+
+1. **下载 DMG 并拖进 Applications** — 前往 [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest) 下载 Apple Silicon 安装包（macOS 14+ 选 `macos-arm64.dmg`，macOS 27.3+ 原生灵动岛选 `macos-arm64-island.dmg`），把 **NotchRelay.app** 拖入 **Applications（应用程序）**。
+2. **首次启动解除隔离属性（执行一次即可）** — 开源版采用 ad-hoc 签名而未购买 Apple 开发者证书公证，macOS 首次打开会拦截提示，在终端执行一次即可放行：
+   ```bash
+   xattr -cr /Applications/NotchRelay.app
+   ```
+3. **打开即自动检测本机 CLI** — 启动 **NotchRelay**，引导窗会自动识别本机已安装的 CLI 并立即开始展示实时额度。
+
+> **隐私说明：** 100% 本地运行、零遥测、不保存任何 API Key，仅与本机已安装的官方 CLI 通信。详见 [配置与隐私](#配置与隐私)。
 
 ---
 
