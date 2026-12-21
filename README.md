@@ -5,22 +5,47 @@
 <h1 align="center">NotchRelay</h1>
 
 <p align="center">
-  <a href="https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml"><img src="https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
-  <a href="https://github.com/YaooGo/NotchRelay/releases/latest"><img src="https://img.shields.io/badge/macOS-14%2B%20%7C%2027.3%20Dynamic%20Island-0593C6.svg" alt="macOS 14+ | 27.3 Dynamic Island" /></a>
+  <strong>Your AI coding quotas, living in the MacBook notch.</strong>
 </p>
 
 <p align="center">
-  <strong>Real-time quota monitor &amp; zero-friction context handoff for Antigravity · Codex CLI · Claude Code — natively fused into macOS Dynamic Island and Liquid Glass.</strong>
+  I switched to a MacBook with Dynamic Island and didn't want that notch going to waste — so I put my live <strong>Antigravity (AGY)</strong>, <strong>Codex CLI</strong>, and <strong>Claude Code</strong> quotas right inside it. Glance up and you immediately know what's left; I also tucked in an <code>⌥A</code> quick screenshot hotkey so I wouldn't need a separate screenshot tool.
 </p>
 
 <p align="center">
-  <a href="README_CN.md">中文文档 (README_CN.md)</a> · <a href="DESIGN.md">Technical Design (DESIGN.md)</a> · <a href="https://github.com/YaooGo/NotchRelay/releases/latest">Releases</a>
+  <a href="https://github.com/YaooGo/NotchRelay/releases/latest"><img src="https://img.shields.io/badge/Download_for_macOS-Latest_Release-0593C6?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="Download for macOS" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="License: MIT" /></a>
+  <a href="https://github.com/YaooGo/NotchRelay/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/YaooGo/NotchRelay/ci.yml?branch=main&amp;style=for-the-badge&amp;label=CI" alt="CI" /></a>
 </p>
 
 <p align="center">
-  <img src="docs/assets/hero-showcase.svg" alt="NotchRelay Native macOS Dynamic Island, Horizontal Liquid Glass Bar & Connections Onboarding" width="100%" />
+  <sub>macOS 14+ · Apple Silicon · ~7.7 MB · 100% local, zero telemetry, no API keys stored · <a href="README_CN.md">中文文档</a></sub>
 </p>
+
+<!-- <p align="center"><img src="docs/assets/demo.gif" alt="NotchRelay demo" width="100%" /></p> -->
+
+<p align="center">
+  <img src="docs/assets/hero-showcase.svg" alt="NotchRelay Native macOS Dynamic Island, Horizontal Liquid Glass Bar &amp; Connections Onboarding" width="100%" />
+</p>
+
+## Why NotchRelay
+
+👀 **Live `5h` / `7d` quotas in the notch** — Queries official local CLIs concurrently for **Antigravity (AGY)**, **Codex CLI**, and **Claude Code**, displaying real remaining `5h` and `7d` quotas and reset countdowns right in the Dynamic Island and Liquid Glass HUD.
+
+🔁 **One-click context handoff on low quota** — When an active agent drops to **≤15%** (while another has ≥30%), NotchRelay nudges you to relay; one click distills your current task, git diff, and touched files (< 6 KB) so you can copy or launch directly into another agent.
+
+📸 **Bonus: `⌥A` quick screenshot** — Press **`⌥A`** anywhere to capture a region (or `Space` for a window) straight to your clipboard as lossless Retina PNG/TIFF for instant **`⌘V`** pasting, complete with a floating Liquid Glass preview and pin-on-screen.
+
+## Install in 1 minute
+
+1. **Download & drag to Applications** — Get the Apple Silicon `.dmg` from [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest) (`macos-arm64.dmg` for macOS 14+, or `macos-arm64-island.dmg` for native Dynamic Island on macOS 27.3+) and drag **NotchRelay.app** into **Applications**.
+2. **Clear Gatekeeper quarantine once** — Because this open-source build is ad-hoc signed rather than notarized with a paid Apple Developer certificate, macOS blocks the first launch until you run:
+   ```bash
+   xattr -cr /Applications/NotchRelay.app
+   ```
+3. **Open & connect automatically** — Launch **NotchRelay**; the onboarding window automatically detects your installed local CLIs and starts showing live quotas immediately.
+
+> **Privacy:** 100% local, zero telemetry, and zero API keys stored — NotchRelay only talks to the official CLIs already on your Mac. See [Configuration & Privacy](#configuration--privacy) for details.
 
 ---
 
