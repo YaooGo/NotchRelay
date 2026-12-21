@@ -13,8 +13,8 @@ codesign --verify --deep --strict --verbose "$app"
 plist="$app/Contents/Info.plist"
 test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$version"
 test "$(xcrun vtool -show-build "$app/Contents/MacOS/NotchRelay" | awk '/minos/{print $2}')" = "$(plutil -extract LSMinimumSystemVersion raw "$plist")"
-lipo -verify_arch arm64 "$app/Contents/MacOS/NotchRelay"
-lipo -verify_arch arm64 "$app/Contents/Resources/notchrelay"
+lipo "$app/Contents/MacOS/NotchRelay" -verify_arch arm64
+lipo "$app/Contents/Resources/notchrelay" -verify_arch arm64
 extension="$app/Contents/PlugIns/NotchRelayLiveExtension.appex"
 if [[ "$dmg" != *-island.dmg ]]; then
   test ! -d "$extension"
@@ -26,7 +26,7 @@ test "$(plutil -extract LSMinimumSystemVersion raw "$plist")" = 27.3
 framework="$app/Contents/Frameworks/NotchRelayIslandKit.framework"
 for binary in "$extension/Contents/MacOS/NotchRelayLiveExtension" "$framework/NotchRelayIslandKit"; do
   test -x "$binary"
-  lipo -verify_arch arm64 "$binary"
+  lipo "$binary" -verify_arch arm64
 done
 for plist in "$extension/Contents/Info.plist" "$framework/Resources/Info.plist"; do
   test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$version"
