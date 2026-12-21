@@ -647,7 +647,7 @@ struct AgentDetailInspectorCard: View {
             }
 
             // Compact Quick Handoff
-            HandoffActionsView(bridge: bridge, compact: true)
+            HandoffActionsView(bridge: bridge, compact: true, preferredSource: summary.agent)
         }
         .padding(.vertical, 16)
         .padding(.horizontal, 18)
