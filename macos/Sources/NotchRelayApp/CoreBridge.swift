@@ -20,6 +20,7 @@ final class CoreBridge: ObservableObject {
     @Published var loginAuthURL: URL?
     @Published var lastError: String?
     @Published var toastMessage: String?
+    @Published var screenshotShortcutLabel: String? = "⌥A"
     @Published var demoMode: Bool = ProcessInfo.processInfo.environment["NOTCHRELAY_DEMO"] == "1" {
         didSet {
             Task { await refresh() }
@@ -97,6 +98,8 @@ final class CoreBridge: ObservableObject {
 
     var onOpenConnections: (() -> Void)?
     var onOpenHandoffStudio: ((AgentKind?, AgentKind?) -> Void)?
+    var onTriggerScreenshot: (() -> Void)?
+    var onOpenScreenshotSettings: (() -> Void)?
 
     /// Suggests a 1-click relay when any active agent's 5h remaining quota drops to <= 15%
     /// while another connected agent has >= 30% remaining.

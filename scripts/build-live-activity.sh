@@ -35,7 +35,15 @@ fi
 if [ -z "$SDK_PATH" ] || [ -z "$SWIFTC_BIN" ]; then
   echo "==> Skipping native macOS 27.3 Dynamic Island extension (macOS 27.3+ SDK not installed)"
   if command -v codesign >/dev/null 2>&1; then
-    codesign --force --deep --sign - "$APP_DIR" >/dev/null 2>&1 || true
+    SIGN_ID="${NOTCHRELAY_SIGN_IDENTITY:-}"
+    if [ -z "$SIGN_ID" ]; then
+      SIGN_ID="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/NotchRelay Dev|Apple Development|Developer ID Application/{print $2; exit}')"
+    fi
+    if [ -n "$SIGN_ID" ]; then
+      codesign --force --deep --sign "$SIGN_ID" "$APP_DIR" >/dev/null 2>&1 || true
+    else
+      codesign --force --deep --sign - -r='designated => identifier "io.github.yaoogo.NotchRelay"' "$APP_DIR" >/dev/null 2>&1 || true
+    fi
   fi
   exit 0
 fi
@@ -169,6 +177,7 @@ PLIST
   -framework ActivityKit \
   -framework SwiftUI \
   -framework AppKit \
+  -framework Carbon \
   -framework Combine \
   -framework Foundation \
   -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
@@ -197,9 +206,19 @@ HOST_PLIST="$APP_DIR/Contents/Info.plist"
 
 # 5. Sign inside-out (framework -> sandboxed appex -> host app) and register extension
 if command -v codesign >/dev/null 2>&1; then
-  codesign --force --sign - "$FW_DIR" >/dev/null
-  codesign --force --sign - --entitlements "$LIVE_DIR/NotchRelayLiveExtension/entitlements.plist" "$APPEX_DIR" >/dev/null
-  codesign --force --sign - "$APP_DIR" >/dev/null
+  SIGN_ID="${NOTCHRELAY_SIGN_IDENTITY:-}"
+  if [ -z "$SIGN_ID" ]; then
+    SIGN_ID="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/NotchRelay Dev|Apple Development|Developer ID Application/{print $2; exit}')"
+  fi
+  if [ -n "$SIGN_ID" ]; then
+    codesign --force --sign "$SIGN_ID" "$FW_DIR" >/dev/null
+    codesign --force --sign "$SIGN_ID" --entitlements "$LIVE_DIR/NotchRelayLiveExtension/entitlements.plist" "$APPEX_DIR" >/dev/null
+    codesign --force --sign "$SIGN_ID" "$APP_DIR" >/dev/null
+  else
+    codesign --force --sign - "$FW_DIR" >/dev/null
+    codesign --force --sign - --entitlements "$LIVE_DIR/NotchRelayLiveExtension/entitlements.plist" "$APPEX_DIR" >/dev/null
+    codesign --force --sign - -r='designated => identifier "io.github.yaoogo.NotchRelay"' "$APP_DIR" >/dev/null
+  fi
 fi
 
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f -R "$APP_DIR" >/dev/null 2>&1 || true

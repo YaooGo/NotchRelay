@@ -148,7 +148,23 @@ enum L10nKey {
     case menuDynamicIslandNative, menuDynamicIslandDrop, menuHorizontal, menuVertical
     case menuShowHideHUD, menuTuckHUD, menuPinIsland, menuResetPos
     case menuRefreshNow, menuToggleDemo
-    case menuHandoffStudio, menuCopyActive, menuLaunchTerminal, menuQuit
+    case menuHandoffStudio, menuCopyActive, menuLaunchTerminal
+    case menuScreenshot, menuScreenshotOptions, menuScreenshotHotkey, menuScreenshotHotkeyConflict
+    case menuScreenshotChooseShortcut, menuScreenshotQuickSwitch, menuScreenshotCustomShortcut
+    case menuScreenshotSound, menuScreenshotPreview, menuScreenshotNoShadow
+    case menuQuit
+
+    // Screenshot
+    case screenshotButtonHelp, screenshotButtonHelpFmt, screenshotCopiedBadge, screenshotSavedBadge
+    case screenshotCopiedToastFmt, screenshotSavedToastFmt
+    case screenshotHotkeyUpdatedToastFmt, screenshotHotkeyConflictToastFmt
+    case screenshotCopyHelp, screenshotSaveHelp, screenshotPinHelp
+    case screenshotCopyAction, screenshotSaveDesktopAction, screenshotSaveAsAction
+    case screenshotShortcutTitle, screenshotShortcutSubtitle
+    case screenshotStatusActive, screenshotStatusConflict, screenshotStatusDisabled
+    case screenshotPressComboPrompt, screenshotClickToRecord
+    case screenshotShortcutInvalidHint, screenshotConflictHint
+    case screenshotQuickPresets, screenshotResetDefault, screenshotTestNow
 }
 
 private enum L10nTable {
@@ -272,7 +288,44 @@ private enum L10nTable {
         .menuHandoffStudio: "Context Handoff Studio…",
         .menuCopyActive: "Copy Active Handoff",
         .menuLaunchTerminal: "Launch Handoff in Terminal",
-        .menuQuit: "Quit NotchRelay"
+        .menuScreenshot: "Screenshot to Clipboard",
+        .menuScreenshotOptions: "Screenshot Options",
+        .menuScreenshotHotkey: "Enable Global Hotkey",
+        .menuScreenshotHotkeyConflict: "Enable Global Hotkey (Conflict)",
+        .menuScreenshotChooseShortcut: "Shortcut Settings…",
+        .menuScreenshotQuickSwitch: "Quick Switch Shortcut",
+        .menuScreenshotCustomShortcut: "Custom Shortcut…",
+        .menuScreenshotSound: "Play Shutter Sound",
+        .menuScreenshotPreview: "Show Floating Preview",
+        .menuScreenshotNoShadow: "Window Capture Without Shadow",
+        .menuQuit: "Quit NotchRelay",
+
+        .screenshotButtonHelp: "Screenshot to Clipboard · ⌥Click for Shortcut Settings",
+        .screenshotButtonHelpFmt: "Screenshot to Clipboard (%@) · ⌥Click for Shortcut Settings",
+        .screenshotCopiedBadge: "Copied",
+        .screenshotSavedBadge: "Saved",
+        .screenshotCopiedToastFmt: "Screenshot copied (%@)",
+        .screenshotSavedToastFmt: "Saved %@",
+        .screenshotHotkeyUpdatedToastFmt: "Screenshot shortcut set to %@",
+        .screenshotHotkeyConflictToastFmt: "%@ is already used by another app — pick another shortcut",
+        .screenshotCopyHelp: "Copy to Clipboard",
+        .screenshotSaveHelp: "Save to Desktop · ⌥Click Save As…",
+        .screenshotPinHelp: "Pin Screenshot on Screen",
+        .screenshotCopyAction: "Copy Image",
+        .screenshotSaveDesktopAction: "Save to Desktop",
+        .screenshotSaveAsAction: "Save As…",
+        .screenshotShortcutTitle: "Screenshot Shortcut",
+        .screenshotShortcutSubtitle: "Capture area or window and copy straight to clipboard",
+        .screenshotStatusActive: "Active",
+        .screenshotStatusConflict: "Conflict",
+        .screenshotStatusDisabled: "Off",
+        .screenshotPressComboPrompt: "Press shortcut… (Esc to cancel)",
+        .screenshotClickToRecord: "Click to record",
+        .screenshotShortcutInvalidHint: "Include ⌘, ⌥, or ⌃ (or use F1–F12)",
+        .screenshotConflictHint: "This shortcut is occupied by another app. Choose another preset or record a custom combo.",
+        .screenshotQuickPresets: "QUICK PRESETS",
+        .screenshotResetDefault: "Reset ⌥A",
+        .screenshotTestNow: "Capture Now"
     ]
 
     private static let zhHans: [L10nKey: String] = [
@@ -382,7 +435,44 @@ private enum L10nTable {
         .menuHandoffStudio: "上下文迁移工作台…",
         .menuCopyActive: "复制当前活跃会话上下文",
         .menuLaunchTerminal: "默认在终端拉起迁移",
-        .menuQuit: "退出 NotchRelay"
+        .menuScreenshot: "截屏并复制",
+        .menuScreenshotOptions: "截屏选项",
+        .menuScreenshotHotkey: "启用全局快捷键",
+        .menuScreenshotHotkeyConflict: "启用全局快捷键（已被占用）",
+        .menuScreenshotChooseShortcut: "截屏快捷键设置…",
+        .menuScreenshotQuickSwitch: "快速切换快捷键",
+        .menuScreenshotCustomShortcut: "自定义按键组合…",
+        .menuScreenshotSound: "截屏提示音",
+        .menuScreenshotPreview: "截屏后显示悬浮预览",
+        .menuScreenshotNoShadow: "窗口截屏去除阴影",
+        .menuQuit: "退出 NotchRelay",
+
+        .screenshotButtonHelp: "截屏并复制 · ⌥点击设置快捷键",
+        .screenshotButtonHelpFmt: "截屏并复制 (%@) · ⌥点击设置快捷键",
+        .screenshotCopiedBadge: "已复制",
+        .screenshotSavedBadge: "已保存",
+        .screenshotCopiedToastFmt: "已复制截图 (%@)",
+        .screenshotSavedToastFmt: "已保存 %@",
+        .screenshotHotkeyUpdatedToastFmt: "截屏快捷键已设为 %@",
+        .screenshotHotkeyConflictToastFmt: "%@ 已被其他应用占用，请切换其他快捷键",
+        .screenshotCopyHelp: "重新复制图片",
+        .screenshotSaveHelp: "保存到桌面 · ⌥点击另存为…",
+        .screenshotPinHelp: "贴图置顶到屏幕",
+        .screenshotCopyAction: "复制图片",
+        .screenshotSaveDesktopAction: "保存到桌面",
+        .screenshotSaveAsAction: "另存为…",
+        .screenshotShortcutTitle: "截屏快捷键设置",
+        .screenshotShortcutSubtitle: "随时按快捷键框选或选窗截屏，自动复制到剪贴板",
+        .screenshotStatusActive: "已生效",
+        .screenshotStatusConflict: "冲突",
+        .screenshotStatusDisabled: "已关闭",
+        .screenshotPressComboPrompt: "请按下新的按键组合… (Esc 取消)",
+        .screenshotClickToRecord: "点击自定义录制",
+        .screenshotShortcutInvalidHint: "请至少包含 ⌘ / ⌥ / ⌃ 修饰键（或使用 F1–F12）",
+        .screenshotConflictHint: "该快捷键已被其他应用占用，请点选下方预设或自定义其他组合。",
+        .screenshotQuickPresets: "常用快捷键预设",
+        .screenshotResetDefault: "恢复默认 ⌥A",
+        .screenshotTestNow: "立即截屏"
     ]
 
     private static let zhHant: [L10nKey: String] = [
@@ -492,7 +582,44 @@ private enum L10nTable {
         .menuHandoffStudio: "上下文遷移工作台…",
         .menuCopyActive: "複製目前活躍對話上下文",
         .menuLaunchTerminal: "預設在終端機啟動遷移",
-        .menuQuit: "結束 NotchRelay"
+        .menuScreenshot: "截圖並複製",
+        .menuScreenshotOptions: "截圖選項",
+        .menuScreenshotHotkey: "啟用全域快速鍵",
+        .menuScreenshotHotkeyConflict: "啟用全域快速鍵（衝突）",
+        .menuScreenshotChooseShortcut: "截圖快速鍵設定…",
+        .menuScreenshotQuickSwitch: "快速切換快速鍵",
+        .menuScreenshotCustomShortcut: "自訂按鍵組合…",
+        .menuScreenshotSound: "截圖音效",
+        .menuScreenshotPreview: "截圖後顯示懸浮預覽",
+        .menuScreenshotNoShadow: "視窗截圖去除陰影",
+        .menuQuit: "結束 NotchRelay",
+
+        .screenshotButtonHelp: "截圖並複製 · ⌥點擊設定快速鍵",
+        .screenshotButtonHelpFmt: "截圖並複製 (%@) · ⌥點擊設定快速鍵",
+        .screenshotCopiedBadge: "已複製",
+        .screenshotSavedBadge: "已儲存",
+        .screenshotCopiedToastFmt: "已複製截圖 (%@)",
+        .screenshotSavedToastFmt: "已儲存 %@",
+        .screenshotHotkeyUpdatedToastFmt: "截圖快速鍵已設為 %@",
+        .screenshotHotkeyConflictToastFmt: "%@ 已被其他應用佔用，請選擇其他快速鍵",
+        .screenshotCopyHelp: "重新複製圖片",
+        .screenshotSaveHelp: "儲存到桌面 · ⌥點擊另存新檔…",
+        .screenshotPinHelp: "釘選截圖到螢幕",
+        .screenshotCopyAction: "複製圖片",
+        .screenshotSaveDesktopAction: "儲存到桌面",
+        .screenshotSaveAsAction: "另存新檔…",
+        .screenshotShortcutTitle: "截圖快速鍵設定",
+        .screenshotShortcutSubtitle: "隨時按快速鍵框選截圖並自動複製到剪貼簿",
+        .screenshotStatusActive: "已啟用",
+        .screenshotStatusConflict: "衝突",
+        .screenshotStatusDisabled: "已關閉",
+        .screenshotPressComboPrompt: "請按下新的按鍵組合… (Esc 取消)",
+        .screenshotClickToRecord: "點擊自訂錄製",
+        .screenshotShortcutInvalidHint: "請至少包含 ⌘ / ⌥ / ⌃（或使用 F1–F12）",
+        .screenshotConflictHint: "此快速鍵已被其他應用佔用，請選擇下方預設或自訂其他組合。",
+        .screenshotQuickPresets: "常用快速鍵預設",
+        .screenshotResetDefault: "恢復預設 ⌥A",
+        .screenshotTestNow: "立即截圖"
     ]
 
     private static let ja: [L10nKey: String] = [
@@ -602,7 +729,44 @@ private enum L10nTable {
         .menuHandoffStudio: "コンテキスト引き継ぎ Studio…",
         .menuCopyActive: "アクティブセッションをコピー",
         .menuLaunchTerminal: "ターミナルで引き継ぎを起動",
-        .menuQuit: "NotchRelay を終了"
+        .menuScreenshot: "スクリーンショットをコピー",
+        .menuScreenshotOptions: "スクリーンショット設定",
+        .menuScreenshotHotkey: "グローバルショートカットを有効化",
+        .menuScreenshotHotkeyConflict: "グローバルショートカット（競合）",
+        .menuScreenshotChooseShortcut: "ショートカット設定…",
+        .menuScreenshotQuickSwitch: "ショートカットを切替",
+        .menuScreenshotCustomShortcut: "カスタムショートカット…",
+        .menuScreenshotSound: "シャッター音を鳴らす",
+        .menuScreenshotPreview: "フローティングプレビューを表示",
+        .menuScreenshotNoShadow: "ウィンドウの影を含めない",
+        .menuQuit: "NotchRelay を終了",
+
+        .screenshotButtonHelp: "スクリーンショットをコピー · ⌥クリックで設定",
+        .screenshotButtonHelpFmt: "スクリーンショットをコピー (%@) · ⌥クリックで設定",
+        .screenshotCopiedBadge: "コピー済み",
+        .screenshotSavedBadge: "保存済み",
+        .screenshotCopiedToastFmt: "スクリーンショットをコピー (%@)",
+        .screenshotSavedToastFmt: "%@ を保存しました",
+        .screenshotHotkeyUpdatedToastFmt: "ショートカットを %@ に設定しました",
+        .screenshotHotkeyConflictToastFmt: "%@ は他のアプリで使用中です",
+        .screenshotCopyHelp: "クリップボードにコピー",
+        .screenshotSaveHelp: "デスクトップに保存 · ⌥クリックで別名保存…",
+        .screenshotPinHelp: "画面にピン留め",
+        .screenshotCopyAction: "画像をコピー",
+        .screenshotSaveDesktopAction: "デスクトップに保存",
+        .screenshotSaveAsAction: "別名で保存…",
+        .screenshotShortcutTitle: "スクリーンショット ショートカット",
+        .screenshotShortcutSubtitle: "範囲・ウィンドウを撮影して即クリップボードへコピー",
+        .screenshotStatusActive: "有効",
+        .screenshotStatusConflict: "競合",
+        .screenshotStatusDisabled: "オフ",
+        .screenshotPressComboPrompt: "キーを押してください… (Esc で取消)",
+        .screenshotClickToRecord: "クリックして録音",
+        .screenshotShortcutInvalidHint: "⌘ / ⌥ / ⌃ を含めるか F1–F12 を使用してください",
+        .screenshotConflictHint: "他のアプリと競合しています。別のプリセットまたはカスタムキーを選んでください。",
+        .screenshotQuickPresets: "プリセット",
+        .screenshotResetDefault: "⌥A にリセット",
+        .screenshotTestNow: "今すぐ撮影"
     ]
 
     private static let ko: [L10nKey: String] = [
@@ -712,7 +876,44 @@ private enum L10nTable {
         .menuHandoffStudio: "컨텍스트 이관 Studio…",
         .menuCopyActive: "활성 세션 컨텍스트 복사",
         .menuLaunchTerminal: "터미널에서 이관 실행",
-        .menuQuit: "NotchRelay 종료"
+        .menuScreenshot: "스크린샷 복사",
+        .menuScreenshotOptions: "스크린샷 옵션",
+        .menuScreenshotHotkey: "전역 단축키 사용",
+        .menuScreenshotHotkeyConflict: "전역 단축키 사용 (충돌)",
+        .menuScreenshotChooseShortcut: "단축키 설정…",
+        .menuScreenshotQuickSwitch: "단축키 빠른 전환",
+        .menuScreenshotCustomShortcut: "사용자 지정 단축키…",
+        .menuScreenshotSound: "셔터 소리 재생",
+        .menuScreenshotPreview: "플로팅 미리보기 표시",
+        .menuScreenshotNoShadow: "창 그림자 제외",
+        .menuQuit: "NotchRelay 종료",
+
+        .screenshotButtonHelp: "스크린샷 복사 · ⌥클릭 단축키 설정",
+        .screenshotButtonHelpFmt: "스크린샷 복사 (%@) · ⌥클릭 단축키 설정",
+        .screenshotCopiedBadge: "복사됨",
+        .screenshotSavedBadge: "저장됨",
+        .screenshotCopiedToastFmt: "스크린샷 복사됨 (%@)",
+        .screenshotSavedToastFmt: "%@ 저장됨",
+        .screenshotHotkeyUpdatedToastFmt: "스크린샷 단축키: %@",
+        .screenshotHotkeyConflictToastFmt: "%@ 는 다른 앱에서 사용 중입니다",
+        .screenshotCopyHelp: "클립보드에 복사",
+        .screenshotSaveHelp: "데스크탑에 저장 · ⌥클릭 다른 이름으로 저장…",
+        .screenshotPinHelp: "화면에 고정",
+        .screenshotCopyAction: "이미지 복사",
+        .screenshotSaveDesktopAction: "데스크탑에 저장",
+        .screenshotSaveAsAction: "다른 이름으로 저장…",
+        .screenshotShortcutTitle: "스크린샷 단축키",
+        .screenshotShortcutSubtitle: "영역 또는 창을 캡처하여 바로 클립보드에 복사",
+        .screenshotStatusActive: "활성",
+        .screenshotStatusConflict: "충돌",
+        .screenshotStatusDisabled: "꺼짐",
+        .screenshotPressComboPrompt: "새 단축키 입력… (Esc 취소)",
+        .screenshotClickToRecord: "클릭하여 지정",
+        .screenshotShortcutInvalidHint: "⌘ / ⌥ / ⌃ 키를 포함하거나 F1–F12를 사용하세요",
+        .screenshotConflictHint: "다른 앱과 충돌합니다. 다른 프리셋이나 조합을 선택하세요.",
+        .screenshotQuickPresets: "빠른 프리셋",
+        .screenshotResetDefault: "⌥A 초기화",
+        .screenshotTestNow: "지금 캡처"
     ]
 
     private static let es: [L10nKey: String] = [
@@ -822,7 +1023,44 @@ private enum L10nTable {
         .menuHandoffStudio: "Context Handoff Studio…",
         .menuCopyActive: "Copiar sesión activa",
         .menuLaunchTerminal: "Abrir traspaso en Terminal",
-        .menuQuit: "Salir de NotchRelay"
+        .menuScreenshot: "Captura al portapapeles",
+        .menuScreenshotOptions: "Opciones de captura",
+        .menuScreenshotHotkey: "Activar atajo global",
+        .menuScreenshotHotkeyConflict: "Activar atajo global (Conflicto)",
+        .menuScreenshotChooseShortcut: "Configurar atajo…",
+        .menuScreenshotQuickSwitch: "Cambiar atajo rápido",
+        .menuScreenshotCustomShortcut: "Atajo personalizado…",
+        .menuScreenshotSound: "Sonido de obturador",
+        .menuScreenshotPreview: "Mostrar vista previa flotante",
+        .menuScreenshotNoShadow: "Sin sombra al capturar ventana",
+        .menuQuit: "Salir de NotchRelay",
+
+        .screenshotButtonHelp: "Capturar pantalla · ⌥Clic configurar atajo",
+        .screenshotButtonHelpFmt: "Capturar pantalla (%@) · ⌥Clic configurar atajo",
+        .screenshotCopiedBadge: "Copiado",
+        .screenshotSavedBadge: "Guardado",
+        .screenshotCopiedToastFmt: "Captura copiada (%@)",
+        .screenshotSavedToastFmt: "Guardado %@",
+        .screenshotHotkeyUpdatedToastFmt: "Atajo de captura: %@",
+        .screenshotHotkeyConflictToastFmt: "%@ ya está en uso por otra app",
+        .screenshotCopyHelp: "Copiar al portapapeles",
+        .screenshotSaveHelp: "Guardar en Escritorio · ⌥Clic Guardar como…",
+        .screenshotPinHelp: "Fijar captura en pantalla",
+        .screenshotCopyAction: "Copiar imagen",
+        .screenshotSaveDesktopAction: "Guardar en Escritorio",
+        .screenshotSaveAsAction: "Guardar como…",
+        .screenshotShortcutTitle: "Atajo de captura",
+        .screenshotShortcutSubtitle: "Captura área o ventana y copia al portapapeles",
+        .screenshotStatusActive: "Activo",
+        .screenshotStatusConflict: "Conflicto",
+        .screenshotStatusDisabled: "Off",
+        .screenshotPressComboPrompt: "Pulsa un atajo… (Esc cancelar)",
+        .screenshotClickToRecord: "Clic para grabar",
+        .screenshotShortcutInvalidHint: "Incluye ⌘, ⌥ o ⌃ (o usa F1–F12)",
+        .screenshotConflictHint: "En uso por otra app. Elige otro preajuste o graba uno nuevo.",
+        .screenshotQuickPresets: "PREAJUSTES RÁPIDOS",
+        .screenshotResetDefault: "Restablecer ⌥A",
+        .screenshotTestNow: "Capturar ahora"
     ]
 
     private static let fr: [L10nKey: String] = [
@@ -932,7 +1170,44 @@ private enum L10nTable {
         .menuHandoffStudio: "Context Handoff Studio…",
         .menuCopyActive: "Copier le relais actif",
         .menuLaunchTerminal: "Lancer le relais dans Terminal",
-        .menuQuit: "Quitter NotchRelay"
+        .menuScreenshot: "Capture vers le presse-papiers",
+        .menuScreenshotOptions: "Options de capture",
+        .menuScreenshotHotkey: "Activer le raccourci global",
+        .menuScreenshotHotkeyConflict: "Activer le raccourci global (Conflit)",
+        .menuScreenshotChooseShortcut: "Configurer le raccourci…",
+        .menuScreenshotQuickSwitch: "Changer rapidement de raccourci",
+        .menuScreenshotCustomShortcut: "Raccourci personnalisé…",
+        .menuScreenshotSound: "Son de l'obturateur",
+        .menuScreenshotPreview: "Afficher l'aperçu flottant",
+        .menuScreenshotNoShadow: "Capture de fenêtre sans ombre",
+        .menuQuit: "Quitter NotchRelay",
+
+        .screenshotButtonHelp: "Capture vers le presse-papiers · ⌥Clic raccourci",
+        .screenshotButtonHelpFmt: "Capture vers le presse-papiers (%@) · ⌥Clic raccourci",
+        .screenshotCopiedBadge: "Copié",
+        .screenshotSavedBadge: "Enregistré",
+        .screenshotCopiedToastFmt: "Capture copiée (%@)",
+        .screenshotSavedToastFmt: "Enregistré %@",
+        .screenshotHotkeyUpdatedToastFmt: "Raccourci défini sur %@",
+        .screenshotHotkeyConflictToastFmt: "%@ est déjà utilisé par une autre app",
+        .screenshotCopyHelp: "Copier dans le presse-papiers",
+        .screenshotSaveHelp: "Enregistrer sur le Bureau · ⌥Clic Enregistrer sous…",
+        .screenshotPinHelp: "Épingler à l'écran",
+        .screenshotCopyAction: "Copier l'image",
+        .screenshotSaveDesktopAction: "Enregistrer sur le Bureau",
+        .screenshotSaveAsAction: "Enregistrer sous…",
+        .screenshotShortcutTitle: "Raccourci de capture",
+        .screenshotShortcutSubtitle: "Capturez zone ou fenêtre directement dans le presse-papiers",
+        .screenshotStatusActive: "Actif",
+        .screenshotStatusConflict: "Conflit",
+        .screenshotStatusDisabled: "Off",
+        .screenshotPressComboPrompt: "Appuyez sur un raccourci… (Esc annuler)",
+        .screenshotClickToRecord: "Cliquer pour enregistrer",
+        .screenshotShortcutInvalidHint: "Incluez ⌘, ⌥ ou ⌃ (ou F1–F12)",
+        .screenshotConflictHint: "Utilisé par une autre app. Choisissez un autre préréglage.",
+        .screenshotQuickPresets: "PRÉRÉGLAGES RAPIDES",
+        .screenshotResetDefault: "Réinitialiser ⌥A",
+        .screenshotTestNow: "Capturer"
     ]
 
     private static let de: [L10nKey: String] = [
@@ -1042,6 +1317,43 @@ private enum L10nTable {
         .menuHandoffStudio: "Context Handoff Studio…",
         .menuCopyActive: "Aktive Übergabe kopieren",
         .menuLaunchTerminal: "Übergabe im Terminal starten",
-        .menuQuit: "NotchRelay beenden"
+        .menuScreenshot: "Screenshot kopieren",
+        .menuScreenshotOptions: "Screenshot-Optionen",
+        .menuScreenshotHotkey: "Globalen Kurzbefehl aktivieren",
+        .menuScreenshotHotkeyConflict: "Globalen Kurzbefehl (Konflikt)",
+        .menuScreenshotChooseShortcut: "Kurzbefehl festlegen…",
+        .menuScreenshotQuickSwitch: "Kurzbefehl schnell wechseln",
+        .menuScreenshotCustomShortcut: "Eigener Kurzbefehl…",
+        .menuScreenshotSound: "Auslöseton abspielen",
+        .menuScreenshotPreview: "Schwebende Vorschau anzeigen",
+        .menuScreenshotNoShadow: "Fenster ohne Schatten aufnehmen",
+        .menuQuit: "NotchRelay beenden",
+
+        .screenshotButtonHelp: "Screenshot kopieren · ⌥Klick Kurzbefehl",
+        .screenshotButtonHelpFmt: "Screenshot kopieren (%@) · ⌥Klick Kurzbefehl",
+        .screenshotCopiedBadge: "Kopiert",
+        .screenshotSavedBadge: "Gespeichert",
+        .screenshotCopiedToastFmt: "Screenshot kopiert (%@)",
+        .screenshotSavedToastFmt: "%@ gespeichert",
+        .screenshotHotkeyUpdatedToastFmt: "Kurzbefehl auf %@ gesetzt",
+        .screenshotHotkeyConflictToastFmt: "%@ wird bereits von einer anderen App genutzt",
+        .screenshotCopyHelp: "In Zwischenablage kopieren",
+        .screenshotSaveHelp: "Auf Schreibtisch speichern · ⌥Klick Speichern unter…",
+        .screenshotPinHelp: "Auf Bildschirm anpinnen",
+        .screenshotCopyAction: "Bild kopieren",
+        .screenshotSaveDesktopAction: "Auf Schreibtisch speichern",
+        .screenshotSaveAsAction: "Speichern unter…",
+        .screenshotShortcutTitle: "Screenshot-Kurzbefehl",
+        .screenshotShortcutSubtitle: "Bereich oder Fenster direkt in die Zwischenablage aufnehmen",
+        .screenshotStatusActive: "Aktiv",
+        .screenshotStatusConflict: "Konflikt",
+        .screenshotStatusDisabled: "Aus",
+        .screenshotPressComboPrompt: "Tastenkombination drücken… (Esc Abbruch)",
+        .screenshotClickToRecord: "Zum Aufnehmen klicken",
+        .screenshotShortcutInvalidHint: "Bitte ⌘, ⌥ oder ⌃ einschließen (oder F1–F12)",
+        .screenshotConflictHint: "Von einer anderen App belegt. Bitte eine andere Kombination wählen.",
+        .screenshotQuickPresets: "SCHNELLWAHL",
+        .screenshotResetDefault: "Standard ⌥A",
+        .screenshotTestNow: "Jetzt aufnehmen"
     ]
 }
