@@ -17,6 +17,21 @@ struct NotchView: View {
     @ObservedObject var bridge: CoreBridge
     @ObservedObject private var i18n = LanguageManager.shared
 
+    private var screenshotHelpText: String {
+        if let label = bridge.screenshotShortcutLabel, !label.isEmpty {
+            return i18n.fmt(.screenshotButtonHelpFmt, label)
+        }
+        return i18n.t(.screenshotButtonHelp)
+    }
+
+    private func triggerScreenshotOrSettings() {
+        if NSEvent.modifierFlags.contains(.option) {
+            bridge.onOpenScreenshotSettings?()
+        } else {
+            bridge.onTriggerScreenshot?()
+        }
+    }
+
     private var activeAgent: AgentKind {
         bridge.resolvedIslandAgent(from: availableAgents)
     }
@@ -259,6 +274,18 @@ struct NotchView: View {
                 modeQuickButtons(current: .dynamicIsland)
 
                 iconChipButton(
+                    systemName: "camera.viewfinder",
+                    active: false,
+                    help: screenshotHelpText
+                ) {
+                    triggerScreenshotOrSettings()
+                }
+                .contextMenu {
+                    Button(i18n.t(.menuScreenshot)) { bridge.onTriggerScreenshot?() }
+                    Button(i18n.t(.menuScreenshotChooseShortcut)) { bridge.onOpenScreenshotSettings?() }
+                }
+
+                iconChipButton(
                     systemName: "link",
                     active: false,
                     help: "Connections & Accounts"
@@ -384,6 +411,18 @@ struct NotchView: View {
                 Spacer(minLength: 6)
 
                 modeQuickButtons(current: .horizontal)
+
+                iconChipButton(
+                    systemName: "camera.viewfinder",
+                    active: false,
+                    help: screenshotHelpText
+                ) {
+                    triggerScreenshotOrSettings()
+                }
+                .contextMenu {
+                    Button(i18n.t(.menuScreenshot)) { bridge.onTriggerScreenshot?() }
+                    Button(i18n.t(.menuScreenshotChooseShortcut)) { bridge.onOpenScreenshotSettings?() }
+                }
 
                 iconChipButton(
                     systemName: "link",
@@ -702,7 +741,19 @@ struct NotchView: View {
                 .overlay(ThemePalette.divider(colorScheme))
                 .padding(.horizontal, 4)
 
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
+                iconChipButton(
+                    systemName: "camera.viewfinder",
+                    active: false,
+                    help: screenshotHelpText
+                ) {
+                    triggerScreenshotOrSettings()
+                }
+                .contextMenu {
+                    Button(i18n.t(.menuScreenshot)) { bridge.onTriggerScreenshot?() }
+                    Button(i18n.t(.menuScreenshotChooseShortcut)) { bridge.onOpenScreenshotSettings?() }
+                }
+
                 iconChipButton(
                     systemName: HUDLayoutMode.horizontal.systemImage,
                     active: false,

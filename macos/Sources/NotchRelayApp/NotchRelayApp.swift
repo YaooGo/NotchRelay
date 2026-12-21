@@ -19,11 +19,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let notchController = NotchWindowController()
     private let connectionsController = ConnectionsWindowController()
     private let handoffStudioController = HandoffStudioController()
+    private let screenshotManager = ScreenshotManager()
     private var statusItem: NSStatusItem?
     private var statusMenu: NSMenu?
     private var tuckMenuItem: NSMenuItem?
     private var launchTerminalMenuItem: NSMenuItem?
     private var showRemainingMenuItem: NSMenuItem?
+    private var screenshotActionMenuItem: NSMenuItem?
+    private var screenshotHotkeyMenuItem: NSMenuItem?
+    private var screenshotPresetMenuItems: [ScreenshotShortcut: NSMenuItem] = [:]
+    private var screenshotSoundMenuItem: NSMenuItem?
+    private var screenshotPreviewMenuItem: NSMenuItem?
+    private var screenshotNoShadowMenuItem: NSMenuItem?
     private var layoutMenuItems: [HUDLayoutMode: NSMenuItem] = [:]
     private var skyMenuItems: [CircadianPreset: NSMenuItem] = [:]
     private var islandAutoMenuItem: NSMenuItem?
@@ -42,6 +49,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self else { return }
             self.handoffStudioController.show(bridge: self.bridge, source: source, target: target)
         }
+        bridge.onTriggerScreenshot = { [weak self] in
+            self?.screenshotManager.captureInteractive(delay: 0.12)
+        }
+        bridge.onOpenScreenshotSettings = { [weak self] in
+            self?.screenshotManager.openShortcutSettings()
+        }
+        screenshotManager.onToast = { [weak self] message in
+            self?.bridge.showToast(message)
+        }
+        screenshotManager.onShortcutChanged = { [weak self] in
+            guard let self else { return }
+            self.bridge.screenshotShortcutLabel = self.screenshotManager.activeShortcutDisplay
+            self.syncScreenshotMenuShortcut()
+        }
+        screenshotManager.start()
         connectionsController.onPreviewHUD = { [weak self] in
             guard let self else { return }
             if self.notchController.isTuckedInMenuBar {
@@ -103,6 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        screenshotManager.shutdown()
         bridge.cancelLogin(silent: true)
         NativeDynamicIslandBridge.shared.end()
     }
@@ -229,6 +252,67 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         _ = addLocalized(.menuHandoffStudio, action: #selector(openHandoffStudioAction), keyEquivalent: "k")
         _ = addLocalized(.menuCopyActive, action: #selector(copyActiveAction), keyEquivalent: "c")
         self.launchTerminalMenuItem = addLocalized(.menuLaunchTerminal, action: #selector(toggleLaunchTerminalAction), keyEquivalent: "l")
+
+        menu.addItem(.separator())
+
+        let screenshotItem = addLocalized(.menuScreenshot, action: #selector(triggerScreenshotFromMenuAction))
+        self.screenshotActionMenuItem = screenshotItem
+
+        let shotOptionsRoot = addLocalized(.menuScreenshotOptions, action: nil)
+        let shotOptionsSubmenu = NSMenu(title: i18n.t(.menuScreenshotOptions))
+
+        let chooseShortcutItem = NSMenuItem(title: i18n.t(.menuScreenshotChooseShortcut), action: #selector(openScreenshotSettingsAction), keyEquivalent: "")
+        chooseShortcutItem.target = self
+        shotOptionsSubmenu.addItem(chooseShortcutItem)
+        localizedMenuItems.append((.menuScreenshotChooseShortcut, chooseShortcutItem))
+
+        // Quick preset switcher submenu
+        let quickSwitchRoot = NSMenuItem(title: i18n.t(.menuScreenshotQuickSwitch), action: nil, keyEquivalent: "")
+        localizedMenuItems.append((.menuScreenshotQuickSwitch, quickSwitchRoot))
+        let quickSwitchSubmenu = NSMenu(title: i18n.t(.menuScreenshotQuickSwitch))
+        screenshotPresetMenuItems.removeAll()
+        for preset in ScreenshotShortcut.presets {
+            let pItem = NSMenuItem(title: preset.displayString, action: #selector(selectScreenshotPresetAction(_:)), keyEquivalent: "")
+            pItem.target = self
+            pItem.representedObject = preset
+            quickSwitchSubmenu.addItem(pItem)
+            screenshotPresetMenuItems[preset] = pItem
+        }
+        quickSwitchSubmenu.addItem(.separator())
+        let customItem = NSMenuItem(title: i18n.t(.menuScreenshotCustomShortcut), action: #selector(openScreenshotSettingsAction), keyEquivalent: "")
+        customItem.target = self
+        quickSwitchSubmenu.addItem(customItem)
+        localizedMenuItems.append((.menuScreenshotCustomShortcut, customItem))
+        quickSwitchRoot.submenu = quickSwitchSubmenu
+        shotOptionsSubmenu.addItem(quickSwitchRoot)
+
+        let hotkeyItem = NSMenuItem(title: i18n.t(.menuScreenshotHotkey), action: #selector(toggleScreenshotHotkeyAction), keyEquivalent: "")
+        hotkeyItem.target = self
+        shotOptionsSubmenu.addItem(hotkeyItem)
+        self.screenshotHotkeyMenuItem = hotkeyItem
+
+        shotOptionsSubmenu.addItem(.separator())
+
+        let soundItem = NSMenuItem(title: i18n.t(.menuScreenshotSound), action: #selector(toggleScreenshotSoundAction), keyEquivalent: "")
+        soundItem.target = self
+        shotOptionsSubmenu.addItem(soundItem)
+        self.screenshotSoundMenuItem = soundItem
+        localizedMenuItems.append((.menuScreenshotSound, soundItem))
+
+        let previewItem = NSMenuItem(title: i18n.t(.menuScreenshotPreview), action: #selector(toggleScreenshotPreviewAction), keyEquivalent: "")
+        previewItem.target = self
+        shotOptionsSubmenu.addItem(previewItem)
+        self.screenshotPreviewMenuItem = previewItem
+        localizedMenuItems.append((.menuScreenshotPreview, previewItem))
+
+        let noShadowItem = NSMenuItem(title: i18n.t(.menuScreenshotNoShadow), action: #selector(toggleScreenshotNoShadowAction), keyEquivalent: "")
+        noShadowItem.target = self
+        shotOptionsSubmenu.addItem(noShadowItem)
+        self.screenshotNoShadowMenuItem = noShadowItem
+        localizedMenuItems.append((.menuScreenshotNoShadow, noShadowItem))
+
+        shotOptionsRoot.submenu = shotOptionsSubmenu
+        syncScreenshotMenuShortcut()
 
         menu.addItem(.separator())
 
@@ -448,6 +532,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tuckMenuItem?.state = notchController.isTuckedInMenuBar ? .on : .off
         launchTerminalMenuItem?.state = bridge.launchInTerminal ? .on : .off
         showRemainingMenuItem?.state = bridge.quotaDisplayMode == .remaining ? .on : .off
+        if let hkItem = screenshotHotkeyMenuItem {
+            let shortcutText = screenshotManager.shortcut.displayString
+            if case .failed = screenshotManager.hotkeyState, screenshotManager.isHotkeyEnabled {
+                hkItem.title = "\(i18n.t(.menuScreenshotHotkeyConflict)) (\(shortcutText))"
+            } else {
+                hkItem.title = "\(i18n.t(.menuScreenshotHotkey)) (\(shortcutText))"
+            }
+            hkItem.state = screenshotManager.isHotkeyEnabled ? .on : .off
+        }
+        for (preset, pItem) in screenshotPresetMenuItems {
+            pItem.state = (screenshotManager.isHotkeyEnabled && screenshotManager.shortcut == preset) ? .on : .off
+        }
+        syncScreenshotMenuShortcut()
+        screenshotSoundMenuItem?.state = screenshotManager.playSound ? .on : .off
+        screenshotPreviewMenuItem?.state = screenshotManager.showFloatingPreview ? .on : .off
+        screenshotNoShadowMenuItem?.state = screenshotManager.omitWindowShadow ? .on : .off
         for (mode, item) in layoutMenuItems {
             item.state = (notchController.layoutMode == mode) ? .on : .off
         }
@@ -556,6 +656,66 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleLaunchTerminalAction() {
         bridge.launchInTerminal.toggle()
         bridge.showToast(bridge.launchInTerminal ? "Handoff will launch Terminal" : "Handoff set to clipboard only")
+    }
+
+    private func syncScreenshotMenuShortcut() {
+        guard let item = screenshotActionMenuItem else { return }
+        let base = LanguageManager.shared.t(.menuScreenshot)
+        if screenshotManager.isHotkeyEnabled {
+            let ke = screenshotManager.shortcut.menuKeyEquivalent
+            if !ke.isEmpty {
+                item.title = base
+                item.keyEquivalent = ke
+                item.keyEquivalentModifierMask = screenshotManager.shortcut.menuModifierMask
+            } else {
+                item.keyEquivalent = ""
+                item.keyEquivalentModifierMask = []
+                item.title = "\(base) (\(screenshotManager.shortcut.displayString))"
+            }
+        } else {
+            item.title = base
+            item.keyEquivalent = ""
+            item.keyEquivalentModifierMask = []
+        }
+    }
+
+    @objc private func triggerScreenshotFromMenuAction() {
+        screenshotManager.captureInteractive(delay: 0.18)
+    }
+
+    @objc private func openScreenshotSettingsAction() {
+        screenshotManager.openShortcutSettings()
+    }
+
+    @objc private func selectScreenshotPresetAction(_ sender: NSMenuItem) {
+        guard let preset = sender.representedObject as? ScreenshotShortcut else { return }
+        screenshotManager.setShortcut(preset, enableIfDisabled: true)
+    }
+
+    @objc private func toggleScreenshotHotkeyAction() {
+        screenshotManager.isHotkeyEnabled.toggle()
+        let label = screenshotManager.shortcut.displayString
+        if screenshotManager.isHotkeyEnabled {
+            if case .failed = screenshotManager.hotkeyState {
+                bridge.showToast(LanguageManager.shared.fmt(.screenshotHotkeyConflictToastFmt, label))
+            } else {
+                bridge.showToast(LanguageManager.shared.fmt(.screenshotHotkeyUpdatedToastFmt, label))
+            }
+        } else {
+            bridge.showToast("Screenshot shortcut disabled")
+        }
+    }
+
+    @objc private func toggleScreenshotSoundAction() {
+        screenshotManager.playSound.toggle()
+    }
+
+    @objc private func toggleScreenshotPreviewAction() {
+        screenshotManager.showFloatingPreview.toggle()
+    }
+
+    @objc private func toggleScreenshotNoShadowAction() {
+        screenshotManager.omitWindowShadow.toggle()
     }
 
     @objc private func quitAction() {

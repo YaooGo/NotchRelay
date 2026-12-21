@@ -66,6 +66,15 @@ No location permissions required — NotchRelay follows your local clock (`TimeZ
 - **Interactive First-Launch Guide & Quick Start (`⌘?`)** — walks new users through **1. Connect Agents** (silent browser OAuth sign-in with zero Terminal popups) → **2. Dynamic Island & HUD** (with live `Preview HUD`) → **3. Context Handoff** (with direct `Try Studio` launch).
 - **8 Mainstream Languages + Auto (Zero Bloat)** — single-file, zero-dependency live switcher (**Auto / English / 简体中文 / 繁體中文 / 日本語 / 한국어 / Español / Français / Deutsch**) accessible from the onboarding `🌐` globe button or **Menu Bar → Language**, persisted in `UserDefaults` with instant hot-switching (DMG remains ~7.7 MB).
 
+### 6. Quick Screenshot to Clipboard (`⌥A` + Custom Shortcut Picker)
+- **Zero-Friction Capture & Paste (`⌥A`)** — press **`⌥A`** globally from any app (or tap the camera icon in the HUD / Menu Bar) to drag-select a region (or press `Space` for a window, `Esc` to cancel). Lossless Retina **PNG + TIFF** is written straight to the clipboard for instant **`⌘V`** pasting into WeChat, Feishu, Slack, Orca, Discord, IDEs, and chats.
+- **Customizable Global Shortcut Picker** — open **Menu Bar → Screenshot Options → Shortcut Settings…** (or **`⌥Click` / right-click** the HUD camera button) to pick from 8 presets (`⌥A`, `⌥S`, `⌥X`, `⌃⌥A`, `⌘⇧1`, `⌘⇧2`, `⌘⇧A`, `⌘⇧X`) or record any custom key combo — powered by Carbon `RegisterEventHotKey` with zero Accessibility permissions required.
+- **Non-Activating Liquid Glass Preview & Pin-on-Screen** — shows an auto-dismissing bottom-right preview pill without stealing keyboard focus, with 1-click **Re-copy**, **Save to Desktop (`⌥Click` Save As…)**, and **Pin Screenshot on Screen** (always-on-top draggable & aspect-locked floating reference window).
+
+<p align="center">
+  <img src="docs/assets/screenshot-showcase.svg" alt="NotchRelay Quick Screenshot Workflow: Option+A Capture, Liquid Glass Preview &amp; Pin-on-Screen, Custom Shortcut Picker" width="100%" />
+</p>
+
 ---
 
 ## Quick Start
@@ -132,7 +141,7 @@ NotchRelay/
 ├── macos/                                   # Native SwiftUI + AppKit app (macOS 14+)
 │   ├── Package.swift
 │   ├── Assets/AppIconSource.png             # 1024px Liquid Glass fluted-sky orb app icon master
-│   ├── Sources/NotchRelayApp/               # NotchView, GaugeViews, HandoffStudioWindow, ConnectionsWindow, AppLanguage, CircadianSky, CoreBridge
+│   ├── Sources/NotchRelayApp/               # NotchView, GaugeViews, HandoffStudioWindow, ConnectionsWindow, ScreenshotManager, GlobalHotkeyManager, AppLanguage, CircadianSky, CoreBridge
 │   └── LiveActivity/                        # macOS 27.3+ ActivityKit + WidgetKit Dynamic Island extension
 │       ├── NotchRelayIslandKit/             # Shared ActivityAttributes framework
 │       └── NotchRelayLiveExtension/         # Borderless fluted-glass Live Activity widget (.appex)

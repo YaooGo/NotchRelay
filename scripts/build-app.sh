@@ -84,7 +84,15 @@ PLIST
 if [ -x "$ROOT_DIR/scripts/build-live-activity.sh" ]; then
   "$ROOT_DIR/scripts/build-live-activity.sh" "$APP_DIR" release
 elif command -v codesign >/dev/null 2>&1; then
-  codesign --force --deep --sign - "$APP_DIR" >/dev/null 2>&1 || true
+  SIGN_ID="${NOTCHRELAY_SIGN_IDENTITY:-}"
+  if [ -z "$SIGN_ID" ]; then
+    SIGN_ID="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/NotchRelay Dev|Apple Development|Developer ID Application/{print $2; exit}')"
+  fi
+  if [ -n "$SIGN_ID" ]; then
+    codesign --force --deep --sign "$SIGN_ID" "$APP_DIR" >/dev/null 2>&1 || true
+  else
+    codesign --force --deep --sign - -r='designated => identifier "io.github.yaoogo.NotchRelay"' "$APP_DIR" >/dev/null 2>&1 || true
+  fi
 fi
 
 echo "==> Built successfully: $APP_DIR"
