@@ -81,12 +81,16 @@ tag="v$(cat core/cmd/notchrelay/VERSION)"
 make verify
 export NOTCHRELAY_SIGN_IDENTITY=-
 NOTCHRELAY_COMPAT=1 make dmg
+make dmg-intel
 make dmg
-for dmg in "dist/NotchRelay-$tag-macos-arm64"{,-island}.dmg; do
+for dmg in "dist/NotchRelay-$tag-macos-arm64.dmg" "dist/NotchRelay-$tag-macos-x86_64.dmg" "dist/NotchRelay-$tag-macos-arm64-island.dmg"; do
   ./scripts/verify-dmg.sh "$dmg"
 done
-gh release create "$tag" "dist/NotchRelay-$tag-macos-arm64"{,-island}.dmg --draft \
-  --target "$(git rev-parse HEAD)" --title "NotchRelay $tag" --notes-file /tmp/release-notes.md
+gh release create "$tag" \
+  "dist/NotchRelay-$tag-macos-arm64.dmg" \
+  "dist/NotchRelay-$tag-macos-x86_64.dmg" \
+  "dist/NotchRelay-$tag-macos-arm64-island.dmg" \
+  --draft --target "$(git rev-parse HEAD)" --title "NotchRelay $tag" --notes-file /tmp/release-notes.md
 git tag -a "$tag" -m "Release $tag"
 git push origin "$tag"
 ```

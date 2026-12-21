@@ -109,9 +109,9 @@ fast_build_app() {
         <string>MacOSX</string>
     </array>
     <key>CFBundleVersion</key>
-    <string>1000</string>
+    <string>1001</string>
     <key>LSMinimumSystemVersion</key>
-    <string>14.0</string>
+    <string>12.0</string>
     <key>LSUIElement</key>
     <true/>
     <key>NSHighResolutionCapable</key>

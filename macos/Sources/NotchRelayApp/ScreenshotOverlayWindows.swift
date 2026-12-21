@@ -867,8 +867,8 @@ private struct ScreenshotShortcutPickerView: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text(i18n.t(.screenshotQuickPresets))
                     .font(.system(size: 9, weight: .bold, design: .rounded))
-                    .foregroundStyle(ThemePalette.tertiaryText(colorScheme))
                     .tracking(0.8)
+                    .foregroundStyle(ThemePalette.tertiaryText(colorScheme))
 
                 let columns = Array(repeating: GridItem(.flexible(), spacing: 7), count: 4)
                 LazyVGrid(columns: columns, spacing: 7) {

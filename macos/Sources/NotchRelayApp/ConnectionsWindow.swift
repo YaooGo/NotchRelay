@@ -148,6 +148,13 @@ struct ConnectionsOnboardingView: View {
     @ObservedObject var bridge: CoreBridge
     @ObservedObject private var i18n = LanguageManager.shared
 
+    private var guideSymbolName: String {
+        if #available(macOS 14.0, *) {
+            return "book.pages"
+        }
+        return "book"
+    }
+
     private var displayedProviders: [ProviderStatus] {
         if !bridge.providers.isEmpty {
             return bridge.providers
@@ -281,7 +288,7 @@ struct ConnectionsOnboardingView: View {
                         }
                     } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: "book.pages")
+                            Image(systemName: guideSymbolName)
                                 .font(.system(size: 10, weight: .semibold))
                             Text(i18n.t(.guide))
                                 .font(.system(size: 10.5, weight: .semibold))

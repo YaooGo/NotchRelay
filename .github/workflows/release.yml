@@ -89,7 +89,7 @@ jobs:
           mkdir dist
           release="$(gh release view "$TAG" --json isDraft,targetCommitish,assets)"
           jq -e --arg sha "$(git rev-parse "refs/tags/$TAG^{commit}")" '.isDraft and .targetCommitish == $sha' <<< "$release"
-          for dmg in "NotchRelay-${TAG}-macos-arm64"{,-island}.dmg; do
+          for dmg in "NotchRelay-${TAG}-macos-arm64.dmg" "NotchRelay-${TAG}-macos-x86_64.dmg" "NotchRelay-${TAG}-macos-arm64-island.dmg"; do
             url="$(jq -er --arg name "$dmg" '.assets[] | select(.name == $name) | .apiUrl' <<< "$release")"
             gh api -H 'Accept: application/octet-stream' "$url" > "dist/$dmg"
             ./scripts/verify-dmg.sh "dist/$dmg"
