@@ -19,7 +19,8 @@
 </p>
 
 <p align="center">
-  <sub>macOS 14+ · Apple Silicon · ~7.7 MB · 100% local, zero telemetry, no API keys stored · <a href="README_CN.md">中文文档</a></sub>
+  <sub>macOS 14+ · Apple Silicon · ~7.7 MB · 100% local, zero telemetry, no API keys stored · <a href="README_CN.md">中文文档</a></sub><br />
+  <sub>🇨🇳 <a href="README_CN.md">中文说明</a>：把 Antigravity (AGY) / Codex CLI / Claude Code 实时额度塞进 Mac 灵动岛（刘海），支持低额度一键上下文接力与 <code>⌥A</code> 快捷截图。</sub>
 </p>
 
 <!-- <p align="center"><img src="docs/assets/demo.gif" alt="NotchRelay demo" width="100%" /></p> -->
