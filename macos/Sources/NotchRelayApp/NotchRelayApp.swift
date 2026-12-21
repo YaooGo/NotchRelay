@@ -160,7 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         localizedMenuItems.removeAll()
-        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.0"
+        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
         menu.addItem(withTitle: "NotchRelay v\(appVersion)", action: nil, keyEquivalent: "")
 
         func addLocalized(_ key: L10nKey, action: Selector?, keyEquivalent: String = "") -> NSMenuItem {

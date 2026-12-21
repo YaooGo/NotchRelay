@@ -83,8 +83,7 @@ fast_build_app() {
   cp "$DIST_DIR/notchrelay" "$APP_DIR/Contents/Resources/notchrelay"
   chmod +x "$APP_DIR/Contents/MacOS/NotchRelay" "$APP_DIR/Contents/Resources/notchrelay"
 
-  if [ ! -f "$APP_DIR/Contents/Info.plist" ]; then
-    cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
+  cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -104,13 +103,13 @@ fast_build_app() {
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.3.0-dev</string>
+    <string>$(cat "$ROOT_DIR/core/cmd/notchrelay/VERSION")-dev</string>
     <key>CFBundleSupportedPlatforms</key>
     <array>
         <string>MacOSX</string>
     </array>
     <key>CFBundleVersion</key>
-    <string>300</string>
+    <string>1000</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>
@@ -120,7 +119,6 @@ fast_build_app() {
 </dict>
 </plist>
 PLIST
-  fi
   if [ -x "$ROOT_DIR/scripts/build-live-activity.sh" ]; then
     "$ROOT_DIR/scripts/build-live-activity.sh" "$APP_DIR" debug
   fi

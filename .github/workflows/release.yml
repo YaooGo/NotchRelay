@@ -5,17 +5,24 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Release tag (e.g., v0.1.0)'
-        required: true
-        type: string
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  TAG: ${{ github.ref_name }}
 
 jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          test "$GITHUB_REF_TYPE" = tag
+          test "$TAG" = "v$(cat core/cmd/notchrelay/VERSION)"
+
   build-cli:
+    needs: check-version
     name: Build CLI (${{ matrix.goos }}/${{ matrix.goarch }})
     runs-on: ubuntu-latest
     strategy:
@@ -35,15 +42,6 @@ jobs:
         with:
           go-version: '1.24'
           cache-dependency-path: core/go.mod
-      - name: Determine version tag
-        id: meta
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ inputs.tag }}"
-          else
-            TAG="${GITHUB_REF_NAME}"
-          fi
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
       - name: Build CLI tarball
         working-directory: core
         env:
@@ -53,87 +51,58 @@ jobs:
         run: |
           mkdir -p ../release-assets
           go build -trimpath -ldflags="-s -w" -o ../release-assets/notchrelay ./cmd/notchrelay
-          tar -czf "../release-assets/notchrelay-${{ steps.meta.outputs.tag }}-${GOOS}-${GOARCH}.tar.gz" -C ../release-assets notchrelay
+          tar -czf "../release-assets/notchrelay-${TAG}-${GOOS}-${GOARCH}.tar.gz" -C ../release-assets notchrelay
           rm -f ../release-assets/notchrelay
       - uses: actions/upload-artifact@v4
         with:
           name: cli-${{ matrix.goos }}-${{ matrix.goarch }}
           path: release-assets/*.tar.gz
 
-  build-macos-dmg:
-    name: Build macOS .dmg (arm64)
+  verify-macos-dmg:
+    needs: check-version
     runs-on: macos-15
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.24'
-          cache-dependency-path: core/go.mod
-      - name: Determine version tag
-        id: meta
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ inputs.tag }}"
-          else
-            TAG="${GITHUB_REF_NAME}"
-          fi
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-      - name: Build NotchRelay.dmg
+      - name: Verify staged installer from the release draft
         env:
-          VERSION: ${{ steps.meta.outputs.tag }}
-        run: ./scripts/build-dmg.sh
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir dist
+          release="$(gh release view "$TAG" --json isDraft,targetCommitish,assets)"
+          jq -e --arg sha "$(git rev-parse HEAD)" '.isDraft and .targetCommitish == $sha' <<< "$release"
+          for dmg in "NotchRelay-${TAG}-macos-arm64"{,-island}.dmg; do
+            url="$(jq -er --arg name "$dmg" '.assets[] | select(.name == $name) | .apiUrl' <<< "$release")"
+            gh api -H 'Accept: application/octet-stream' "$url" > "dist/$dmg"
+            ./scripts/verify-dmg.sh "dist/$dmg"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: macos-dmg
           path: dist/*.dmg
 
   publish-release:
-    name: Publish GitHub Release
-    needs: [build-cli, build-macos-dmg]
+    needs: [build-cli, verify-macos-dmg]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: release-bundle
           merge-multiple: true
-      - name: Determine version tag
-        id: meta
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ inputs.tag }}"
-          else
-            TAG="${GITHUB_REF_NAME}"
-          fi
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-      - name: Generate SHA256 checksums
+      - name: Publish verified draft
         working-directory: release-bundle
-        run: sha256sum * > SHA256SUMS.txt
-      - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="${{ steps.meta.outputs.tag }}"
-          {
-            echo "## NotchRelay ${TAG}"
-            echo ""
-            echo "### macOS Installer (Recommended)"
-            echo "1. Download \`NotchRelay-${TAG}-macos-arm64.dmg\` below."
-            echo "2. Open the DMG and drag **NotchRelay.app** into **Applications**."
-            echo "3. Because this open-source build is ad-hoc signed, if macOS Gatekeeper warns on first launch, run once:"
-            echo '   ```bash'
-            echo '   xattr -cr /Applications/NotchRelay.app'
-            echo '   ```'
-            echo ""
-            echo "### CLI Binaries (macOS & Linux)"
-            echo "Download the \`notchrelay-${TAG}-<os>-<arch>.tar.gz\` archive for your platform and place \`notchrelay\` in your \`PATH\`."
-          } > /tmp/release-notes.md
-
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-bundle/* --clobber
-          else
-            gh release create "$TAG" release-bundle/* \
-              --title "NotchRelay ${TAG}" \
-              --notes-file /tmp/release-notes.md \
-              --generate-notes
-          fi
+          for os in darwin linux; do
+            for arch in arm64 amd64; do
+              tar -tzf "notchrelay-${TAG}-${os}-${arch}.tar.gz" | grep -Fx notchrelay
+            done
+          done
+          sha256sum *.dmg *.tar.gz > SHA256SUMS.txt
+          gh release upload "$TAG" *.tar.gz SHA256SUMS.txt --clobber
+          gh release edit "$TAG" --draft=false --latest

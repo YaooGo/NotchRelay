@@ -69,10 +69,24 @@ Never commit real personal transcripts, tokens, or credentials into test fixture
 
 ## 3. Releases
 
-When all issues in a milestone (e.g. `v0.1.0`) are closed and `main` is green:
+Update `core/cmd/notchrelay/VERSION` and the bundle build number before merging.
+After CI passes, use a clean checkout of the merged commit on Apple Silicon with
+the macOS 27.3 SDK and prepare release notes outside the checkout.
+The tag workflow verifies the staged installer and publishes the draft with
+four CLI archives and SHA-256 checksums. It stops if the native extension is missing.
 
 ```bash
-git checkout main && git pull --rebase origin main
-git tag -a v0.1.0 -m "Release v0.1.0"
-git push origin v0.1.0
+set -e
+tag="v$(cat core/cmd/notchrelay/VERSION)"
+make verify
+export NOTCHRELAY_SIGN_IDENTITY=-
+NOTCHRELAY_COMPAT=1 make dmg
+make dmg
+for dmg in "dist/NotchRelay-$tag-macos-arm64"{,-island}.dmg; do
+  ./scripts/verify-dmg.sh "$dmg"
+done
+gh release create "$tag" "dist/NotchRelay-$tag-macos-arm64"{,-island}.dmg --draft \
+  --target "$(git rev-parse HEAD)" --title "NotchRelay $tag" --notes-file /tmp/release-notes.md
+git tag -a "$tag" -m "Release $tag"
+git push origin "$tag"
 ```
