@@ -71,6 +71,10 @@ No location permissions required — NotchRelay follows your local clock (`TimeZ
 - **Customizable Global Shortcut Picker** — open **Menu Bar → Screenshot Options → Shortcut Settings…** (or **`⌥Click` / right-click** the HUD camera button) to pick from 8 presets (`⌥A`, `⌥S`, `⌥X`, `⌃⌥A`, `⌘⇧1`, `⌘⇧2`, `⌘⇧A`, `⌘⇧X`) or record any custom key combo — powered by Carbon `RegisterEventHotKey` with zero Accessibility permissions required.
 - **Non-Activating Liquid Glass Preview & Pin-on-Screen** — shows an auto-dismissing bottom-right preview pill without stealing keyboard focus, with 1-click **Re-copy**, **Save to Desktop (`⌥Click` Save As…)**, and **Pin Screenshot on Screen** (always-on-top draggable & aspect-locked floating reference window).
 
+<p align="center">
+  <img src="docs/assets/screenshot-showcase.svg" alt="NotchRelay Quick Screenshot Workflow: Option+A Capture, Liquid Glass Preview &amp; Pin-on-Screen, Custom Shortcut Picker" width="100%" />
+</p>
+
 ---
 
 ## Quick Start
