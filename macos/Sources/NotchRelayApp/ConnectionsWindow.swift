@@ -231,9 +231,9 @@ struct ConnectionsOnboardingView: View {
         .padding(20)
         .frame(width: 540)
         .background {
-            LiquidGlassSurface(cornerRadius: 28)
+            LiquidGlassSurface(cornerRadius: 20)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     // MARK: - Header & Step Progress

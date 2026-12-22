@@ -964,9 +964,9 @@ private struct ScreenshotShortcutPickerView: View {
         .padding(18)
         .frame(width: 424, height: 430, alignment: .top)
         .background {
-            LiquidGlassSurface(cornerRadius: 28)
+            LiquidGlassSurface(cornerRadius: 20)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     private func optionRow(title: String, isOn: Binding<Bool>) -> some View {

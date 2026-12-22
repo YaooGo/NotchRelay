@@ -86,74 +86,57 @@ struct LiquidGlassSurface: View {
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var skyManager = CircadianSkyManager.shared
 
-    var cornerRadius: CGFloat = 28
+    var cornerRadius: CGFloat = 20
     var highlightStrength: Double = 1.0
+
+    private static var hasNativeLiquidGlass: Bool {
+        NSClassFromString("NSGlassEffectView") != nil
+    }
 
     var body: some View {
         let isDark = colorScheme == .dark
+        let nativeGlass = Self.hasNativeLiquidGlass
         let sky = skyManager.palette
         let zenithColor = sky.zenith.color
         let midColor = sky.midSky.color
         let sunColor = sky.horizonSun.color
-        let glassTint = isDark
-            ? ThemePalette.nsIceWhite.withAlphaComponent(0.06)
-            : ThemePalette.nsIceWhite.withAlphaComponent(0.18)
 
         ZStack {
-            // Layer 1: Creamy behind-window frosted Gaussian blur (true macOS 毛玻璃 diffusion)
-            VisualEffectView(
-                material: isDark ? .hudWindow : .popover,
-                blendingMode: .behindWindow,
-                cornerRadius: cornerRadius,
-                preferNativeLiquidGlass: false
-            )
-
-            // Layer 2: Native macOS 26/27 Liquid Glass optical lens overlay when supported
-            VisualEffectView(
-                material: .popover,
-                blendingMode: .behindWindow,
-                cornerRadius: cornerRadius,
-                preferNativeLiquidGlass: true,
-                tintColor: glassTint
-            )
-            .opacity(isDark ? 0.55 : 0.62)
-
-            // Layer 3: Obsidian smoked glass base in Dark Mode (unified with Dynamic Island) /
-            // airy frosted pearl veil in Light Mode
-            if isDark {
-                ZStack {
-                    Color.black.opacity(0.68)
-                    RadialGradient(
-                        stops: [
-                            .init(color: Color.clear, location: 0.0),
-                            .init(color: Color.black.opacity(0.28), location: 0.62),
-                            .init(color: Color.black.opacity(0.62), location: 1.0)
-                        ],
-                        center: UnitPoint(x: 0.5, y: 0.65),
-                        startRadius: 24,
-                        endRadius: 310
-                    )
-                }
+            if nativeGlass {
+                // macOS 26/27+: Pure native `NSGlassEffectView` with nil tint so translucency
+                // and glass frost dynamically track System Settings -> Appearance -> Liquid Glass.
+                VisualEffectView(
+                    material: isDark ? .hudWindow : .popover,
+                    blendingMode: .behindWindow,
+                    cornerRadius: cornerRadius,
+                    preferNativeLiquidGlass: true,
+                    tintColor: nil
+                )
             } else {
-                LinearGradient(
-                    colors: [
-                        ThemePalette.iceWhite.opacity(0.42),
-                        ThemePalette.iceWhite.opacity(0.24),
-                        ThemePalette.iceWhite.opacity(0.28)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
+                // macOS 12–15 fallback: Airy behind-window frosted blur.
+                VisualEffectView(
+                    material: isDark ? .hudWindow : .popover,
+                    blendingMode: .behindWindow,
+                    cornerRadius: cornerRadius,
+                    preferNativeLiquidGlass: false
                 )
             }
 
-            // Layer 4: Real-sun Circadian Sky & Horizon Glow (unified with Native Dynamic Island)
+            // Sheer legibility veil — kept deliberately translucent on macOS 26/27 so the
+            // system Liquid Glass transparency slider shines straight through.
+            if isDark {
+                Color.black.opacity(nativeGlass ? 0.14 : 0.34)
+            } else if !nativeGlass {
+                ThemePalette.iceWhite.opacity(0.22)
+            }
+
+            // Delicate real-sun Circadian Sky & fluted frosted glass sheen (sheer, non-blocking)
             ZStack {
-                // Upper sky dome (on Dark Mode fades gently into obsidian top just like Dynamic Island)
                 if !isDark {
                     LinearGradient(
                         colors: [
-                            zenithColor.opacity(0.24),
-                            midColor.opacity(0.16),
+                            zenithColor.opacity(nativeGlass ? 0.10 : 0.18),
+                            midColor.opacity(nativeGlass ? 0.07 : 0.12),
                             Color.clear
                         ],
                         startPoint: .top,
@@ -161,24 +144,23 @@ struct LiquidGlassSurface: View {
                     )
                 }
 
-                // Mid-sky luminous bloom rising from below
+                // Mid-sky luminous bloom rising softly from below
                 RadialGradient(
                     stops: [
-                        .init(color: midColor.opacity(isDark ? 0.52 : 0.30), location: 0.0),
-                        .init(color: zenithColor.opacity(isDark ? 0.40 : 0.18), location: 0.46),
+                        .init(color: midColor.opacity(nativeGlass ? (isDark ? 0.20 : 0.14) : (isDark ? 0.34 : 0.22)), location: 0.0),
+                        .init(color: zenithColor.opacity(nativeGlass ? (isDark ? 0.14 : 0.08) : (isDark ? 0.24 : 0.14)), location: 0.46),
                         .init(color: Color.clear, location: 1.0)
                     ],
-                    center: isDark ? UnitPoint(x: 0.5, y: 0.86) : UnitPoint(x: 1.0 - sky.sunX * 0.45, y: 0.36),
+                    center: isDark ? UnitPoint(x: 0.5, y: 0.88) : UnitPoint(x: 1.0 - sky.sunX * 0.45, y: 0.36),
                     startRadius: 6,
                     endRadius: isDark ? 255 : 270
                 )
 
-                // Real sun horizon glow (warm sunrise tangerine in morning, bright zenith at noon,
-                // vivid sunset orange in evening, calm moonlight at night)
+                // Subtle real sun horizon glow
                 RadialGradient(
                     stops: [
-                        .init(color: sunColor.opacity(isDark ? 0.56 : 0.48), location: 0.0),
-                        .init(color: sunColor.opacity(isDark ? 0.28 : 0.24), location: 0.42),
+                        .init(color: sunColor.opacity(nativeGlass ? (isDark ? 0.22 : 0.20) : (isDark ? 0.38 : 0.34)), location: 0.0),
+                        .init(color: sunColor.opacity(nativeGlass ? (isDark ? 0.10 : 0.09) : (isDark ? 0.18 : 0.16)), location: 0.42),
                         .init(color: Color.clear, location: 1.0)
                     ],
                     center: UnitPoint(x: sky.sunX, y: 1.08),
@@ -186,27 +168,28 @@ struct LiquidGlassSurface: View {
                     endRadius: isDark ? 195 : 225
                 )
 
-                // Vertical fluted frosted glass ribs (unified 46-rib fluted glass across Island & HUD)
+                // Whisper-light vertical fluted glass refraction ribs
                 GeometryReader { geo in
                     let ribCount = 46
+                    let ribScale = nativeGlass ? 0.55 : 0.80
                     HStack(spacing: 0) {
                         ForEach(0..<ribCount, id: \.self) { idx in
                             let centerDist = abs(Double(idx) - Double(ribCount - 1) / 2.0) / (Double(ribCount) / 2.0)
-                            let falloff = pow(max(0, 1.0 - centerDist), 1.22)
+                            let falloff = pow(max(0, 1.0 - centerDist), 1.22) * ribScale
                             LinearGradient(
                                 stops: isDark
                                     ? [
-                                        .init(color: Color.black.opacity(0.16 * falloff), location: 0.0),
+                                        .init(color: Color.black.opacity(0.10 * falloff), location: 0.0),
                                         .init(color: Color.clear, location: 0.22),
-                                        .init(color: midColor.opacity(0.20 * falloff), location: 0.52),
-                                        .init(color: ThemePalette.iceWhite.opacity(0.13 * falloff), location: 0.68),
-                                        .init(color: Color.black.opacity(0.14 * falloff), location: 1.0)
+                                        .init(color: midColor.opacity(0.16 * falloff), location: 0.52),
+                                        .init(color: ThemePalette.iceWhite.opacity(0.11 * falloff), location: 0.68),
+                                        .init(color: Color.black.opacity(0.08 * falloff), location: 1.0)
                                     ]
                                     : [
-                                        .init(color: zenithColor.opacity(0.06 * falloff), location: 0.0),
+                                        .init(color: zenithColor.opacity(0.05 * falloff), location: 0.0),
                                         .init(color: Color.clear, location: 0.25),
-                                        .init(color: ThemePalette.iceWhite.opacity(0.24 * falloff), location: 0.55),
-                                        .init(color: sunColor.opacity(0.09 * falloff), location: 0.76),
+                                        .init(color: ThemePalette.iceWhite.opacity(0.20 * falloff), location: 0.55),
+                                        .init(color: sunColor.opacity(0.08 * falloff), location: 0.76),
                                         .init(color: Color.clear, location: 1.0)
                                     ],
                                 startPoint: .leading,
@@ -221,9 +204,9 @@ struct LiquidGlassSurface: View {
                     LinearGradient(
                         stops: [
                             .init(color: .clear, location: 0.0),
-                            .init(color: .white.opacity(isDark ? 0.30 : 0.48), location: 0.20),
-                            .init(color: .white.opacity(0.95), location: 0.72),
-                            .init(color: .white.opacity(0.90), location: 1.0)
+                            .init(color: .white.opacity(isDark ? 0.28 : 0.44), location: 0.20),
+                            .init(color: .white.opacity(0.92), location: 0.72),
+                            .init(color: .white.opacity(0.88), location: 1.0)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -247,33 +230,41 @@ struct LiquidGlassSurface: View {
             }
             .allowsHitTesting(false)
 
-            // Curved top specular highlight simulating thick frosted glass bezel reflection.
-            LinearGradient(
-                colors: [
-                    ThemePalette.iceWhite.opacity((isDark ? 0.14 : 0.46) * highlightStrength),
-                    ThemePalette.iceWhite.opacity((isDark ? 0.02 : 0.08) * highlightStrength),
-                    Color.clear
-                ],
-                startPoint: .top,
-                endPoint: UnitPoint(x: 0.5, y: 0.34)
-            )
-            .allowsHitTesting(false)
+            // Subtle top specular highlight (kept minimal when NSGlassEffectView renders its own native bevel)
+            if !nativeGlass {
+                LinearGradient(
+                    colors: [
+                        ThemePalette.iceWhite.opacity((isDark ? 0.12 : 0.40) * highlightStrength),
+                        ThemePalette.iceWhite.opacity((isDark ? 0.02 : 0.06) * highlightStrength),
+                        Color.clear
+                    ],
+                    startPoint: .top,
+                    endPoint: UnitPoint(x: 0.5, y: 0.32)
+                )
+                .allowsHitTesting(false)
+            }
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .strokeBorder(
                     LinearGradient(
-                        colors: [
-                            ThemePalette.iceWhite.opacity((isDark ? 0.24 : 0.90) * highlightStrength),
-                            midColor.opacity((isDark ? 0.20 : 0.34) * highlightStrength),
-                            sunColor.opacity((isDark ? 0.18 : 0.36) * highlightStrength),
-                            ThemePalette.iceWhite.opacity((isDark ? 0.10 : 0.42) * highlightStrength)
-                        ],
+                        colors: nativeGlass
+                            ? [
+                                ThemePalette.iceWhite.opacity((isDark ? 0.16 : 0.55) * highlightStrength),
+                                midColor.opacity((isDark ? 0.10 : 0.18) * highlightStrength),
+                                ThemePalette.iceWhite.opacity((isDark ? 0.08 : 0.28) * highlightStrength)
+                            ]
+                            : [
+                                ThemePalette.iceWhite.opacity((isDark ? 0.24 : 0.88) * highlightStrength),
+                                midColor.opacity((isDark ? 0.18 : 0.30) * highlightStrength),
+                                sunColor.opacity((isDark ? 0.16 : 0.32) * highlightStrength),
+                                ThemePalette.iceWhite.opacity((isDark ? 0.10 : 0.40) * highlightStrength)
+                            ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    lineWidth: isDark ? 0.85 : 1.0
+                    lineWidth: nativeGlass ? 0.6 : (isDark ? 0.85 : 1.0)
                 )
         )
     }

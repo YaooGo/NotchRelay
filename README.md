@@ -60,8 +60,9 @@ Instead of relying on rough token guesses, NotchRelay queries official local CLI
 - **Claude Code** — `claude auth status` + OAuth usage API when credentials are present, gracefully falling back to local `~/.claude/projects` session logs without intrusive Keychain prompts.
 - **Only shows active subscriptions** — unsubscribed or disconnected tools are hidden cleanly from HUD gauges and handoff routes.
 
-### 2. Native macOS 27.3 Dynamic Island & Liquid Glass HUD
-- **True Native Dynamic Island (`ActivityKit` + `WidgetKit`)** on macOS 27.3+ (coexists cleanly with system Now Playing like Apple Music / NetEase Cloud Music, with clean termination on quit).
+### 2. Native macOS 27.3 Dynamic Island & System-Synced Liquid Glass HUD
+- **True Native Dynamic Island (`ActivityKit` + `WidgetKit`)** on macOS 27.3+ (coexists cleanly with system Now Playing like Apple Music / NetEase Cloud Music, with clean termination on quit), plus **flush classic MacBook notch (`classicNotch`)** fit with full-height top-edge concave ears on older notch Macs (macOS 12+).
+- **System-Synced Liquid Glass Translucency** — on macOS 26/27+, floating HUD cards, vertical dock, and studio windows run on pure native `NSGlassEffectView` with crisp `20–22pt` corners, dynamically tracking **System Settings → Appearance → Liquid Glass** transparency in real time (falling back cleanly to airy `NSVisualEffectView` frosted glass on macOS 12–15).
 - **Pin Your Preferred Collapsed Gauge (`📌`)** — when multiple subscriptions are connected, hover/select any card and tap `📌` (or use **Menu Bar → Dynamic Island Gauge**) to choose which agent stays visible in the compact pill & minimal bubble.
 - **3 Adaptive Layouts** switchable in 1 click or via Menu Bar (`⌘1` / `⌘2` / `⌘3`), with a crisp single-body morph and explicit **`×`** button to retract back into the Dynamic Island:
   - **Dynamic Island** — borderless obsidian-to-fluted-glass light stage melting seamlessly into the hardware pill.
@@ -79,9 +80,10 @@ No location permissions required — NotchRelay follows your local clock (`TimeZ
 
 > Right-click the menu bar icon → **Sky Atmosphere** to preview **Morning · Sunrise**, **Noon · Clear Sky**, **Afternoon · Golden**, **Sunset · Dusk**, or **Night · Moonlight** anytime, or keep **Auto (Local Time)**.
 
-### 4. Context Handoff 2.0 (Studio + Low-Quota Auto-Relay)
+### 4. Context Handoff 2.0 (Direct From → To + Studio + Low-Quota Auto-Relay)
+- **User-Selectable `From → To` Quick Handoff on the Main HUD** — pick your source agent (`AGY | Codex | Claude`, auto-following your active or inspected chat) right on the main card and 1-click relay to any other connected agent across all 6 directions (`AGY ⇄ Codex ⇄ Claude`), with Copy / Terminal mode toggle (`⌥Click` to invert).
 - **Context Handoff Studio (`Studio` button or `⌘K`)** — pick source & target agents (`AGY`, `Codex`, `Claude`, with `⇄` swap), browse recent local sessions, add an optional **Priority Note** (`--note`), preview the live distilled Markdown bundle, and deliver in 1 click:
-  - **Copy Prompt** — paste directly into **Orca**, IDE chats, or any agent window.
+  - **Copy Prompt / Copy for AGY** — paste directly into **Antigravity**, **Orca**, IDE chats, or any agent window.
   - **Continue in Codex / Claude (Terminal)** — opens Terminal / iTerm2 directly in the exact project directory using a cached prompt under `~/.cache/notchrelay/handoffs/` so your **`git status` stays 100% clean**.
   - **Write `.md`** — explicitly writes `.notchrelay-handoff.md` into the workspace when you want a file reference.
 - **Smarter, Zero-Noise Distillation (< 6 KB)** — automatically captures current focus, original thread goal, recent user requests, `git log -n 5 --oneline`, `git status --short`, `git diff --stat`, and cleaned project-relative touched files while stripping read/list tool noise.
