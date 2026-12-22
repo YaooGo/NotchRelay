@@ -250,7 +250,7 @@ struct LiquidDropletMorphLayer: View {
             }
         }
 
-        let dropCorner = max(8.0, min(dropRect.height / 2.0, 36.0 + (1.0 - widthT) * 26.0) - inset)
+        let dropCorner = max(8.0, min(dropRect.height / 2.0, 22.0 + (1.0 - widthT) * 24.0) - inset)
 
         return DropletGeometry(
             anchorRect: anchorRect,

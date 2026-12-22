@@ -344,9 +344,9 @@ struct NotchView: View {
         .frame(minWidth: 452)
         .fixedSize(horizontal: true, vertical: true)
         .background {
-            LiquidGlassSurface(cornerRadius: 36)
+            LiquidGlassSurface(cornerRadius: 22)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .background(
             GeometryReader { geo in
                 Color.clear.preference(key: HUDContentSizeKey.self, value: geo.size)
@@ -498,11 +498,11 @@ struct NotchView: View {
         .fixedSize(horizontal: true, vertical: true)
         .background {
             ZStack {
-                LiquidGlassSurface(cornerRadius: 36)
+                LiquidGlassSurface(cornerRadius: 22)
                 WindowDragArea()
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .background(
             GeometryReader { geo in
                 Color.clear.preference(key: HUDContentSizeKey.self, value: geo.size)
@@ -804,11 +804,11 @@ struct NotchView: View {
         .padding(.horizontal, 10)
         .background {
             ZStack {
-                LiquidGlassSurface(cornerRadius: 32)
+                LiquidGlassSurface(cornerRadius: 20)
                 WindowDragArea()
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     // MARK: - Shared Controls

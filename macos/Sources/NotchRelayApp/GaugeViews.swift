@@ -299,16 +299,16 @@ struct HorizontalGaugeTile: View {
                 (isSelected || isHovered)
                     ? ThemePalette.selectedRowFill(colorScheme)
                     : Color.clear,
-                in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(
                         isSelected ? ThemePalette.chipBorder(colorScheme) : Color.clear,
                         lineWidth: 0.8
                     )
             )
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .scaleEffect(isHovered ? 1.03 : 1.0)
             .animation(.spring(response: 0.24, dampingFraction: 0.78), value: isHovered)
         }
@@ -434,10 +434,10 @@ struct VerticalDockRow: View {
                 (isSelected || isHovered)
                     ? ThemePalette.selectedRowFill(colorScheme)
                     : Color.clear,
-                in: RoundedRectangle(cornerRadius: 21, style: .continuous)
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 21, style: .continuous)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(
                         isSelected ? ThemePalette.chipBorder(colorScheme) : Color.clear,
                         lineWidth: 0.8
@@ -653,11 +653,11 @@ struct AgentDetailInspectorCard: View {
         .padding(.horizontal, 18)
         .background {
             ZStack {
-                LiquidGlassSurface(cornerRadius: 34)
+                LiquidGlassSurface(cornerRadius: 22)
                 WindowDragArea()
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     private func metricRow(label: String, usedPercent: Double, rightMeta: String, accent: Color) -> some View {
