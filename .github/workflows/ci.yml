@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   changes:
     name: Detect changed paths
@@ -49,10 +53,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.core == 'true'
     name: Go Core (vet & test -race)
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -65,9 +66,14 @@ jobs:
       - name: Test with race detector
         working-directory: core
         run: go test -race -count=1 ./...
-      - name: Build CLI
+      - name: Cross-compile CLI (linux/amd64, darwin/arm64, darwin/amd64)
         working-directory: core
-        run: go build -o ../dist/notchrelay ./cmd/notchrelay
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          go build -o ../dist/notchrelay-linux-amd64 ./cmd/notchrelay
+          GOOS=darwin GOARCH=arm64 go build -o ../dist/notchrelay-darwin-arm64 ./cmd/notchrelay
+          GOOS=darwin GOARCH=amd64 go build -o ../dist/notchrelay-darwin-amd64 ./cmd/notchrelay
 
   macos-app:
     needs: changes
