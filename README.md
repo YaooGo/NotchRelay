@@ -71,6 +71,10 @@ Instead of relying on rough token guesses, NotchRelay queries official local CLI
 - **280° `5H` Open-Bottom Dial + `7d` Mini Fuel Bar** — unmistakable primary `5H` quota arc paired with a sleek weekly `7d` fuel strip underneath (automatically highlighting low remaining quota in Hot Pink `#D83995`).
 - **Remaining % / Used % Global Toggle** — defaults to **Remaining %**, synced live across Dynamic Island, Horizontal Bar, Vertical Dock, and Menu Bar.
 
+<p align="center">
+  <img src="docs/assets/island-coexistence-showcase-en.svg" alt="NotchRelay Native macOS 27.3 Dynamic Island Dual-Activity Coexistence: Primary Pill and Minimal Bubble with Music" width="100%" />
+</p>
+
 ### 3. 24-Hour Real-Sun Circadian Fluted-Glass Sky
 No location permissions required — NotchRelay follows your local clock (`TimeZone.current`) to glide continuously through real solar lighting behind delicate vertical fluted frosted glass, synced across both the Liquid Glass HUD and Native Dynamic Island:
 

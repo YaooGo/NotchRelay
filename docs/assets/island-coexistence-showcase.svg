@@ -1,0 +1,297 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="NotchRelay macOS 27.3 原生灵动岛双活动共存：与音乐播放胶囊无缝共存">
+  <defs>
+    <!-- Deep obsidian-teal fluted glass backdrop matching NotchRelay visual identity -->
+    <linearGradient id="bgCanvas" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#061224"/>
+      <stop offset="48%" stop-color="#0A1E36"/>
+      <stop offset="100%" stop-color="#0E172E"/>
+    </linearGradient>
+    <radialGradient id="glowCyanLeft" cx="24%" cy="78%" r="52%">
+      <stop offset="0%" stop-color="#0593C6" stop-opacity="0.34"/>
+      <stop offset="58%" stop-color="#0593C6" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#0593C6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowCyanRight" cx="78%" cy="22%" r="48%">
+      <stop offset="0%" stop-color="#38C6FF" stop-opacity="0.24"/>
+      <stop offset="60%" stop-color="#0593C6" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0593C6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowPinkBottom" cx="76%" cy="92%" r="45%">
+      <stop offset="0%" stop-color="#D83995" stop-opacity="0.24"/>
+      <stop offset="62%" stop-color="#D83995" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#D83995" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Vertical fluted glass ribs (长虹玻璃) -->
+    <pattern id="flutedRibs" width="12" height="640" patternUnits="userSpaceOnUse">
+      <rect x="0" y="0" width="2" height="640" fill="#000000" fill-opacity="0.18"/>
+      <rect x="4.5" y="0" width="2.6" height="640" fill="#FCFFFF" fill-opacity="0.055"/>
+      <rect x="9.5" y="0" width="1.5" height="640" fill="#000000" fill-opacity="0.10"/>
+    </pattern>
+
+    <!-- Brand & Glass fills -->
+    <linearGradient id="cyanRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7EE4FF"/>
+      <stop offset="55%" stop-color="#52D1FF"/>
+      <stop offset="100%" stop-color="#19B5EC"/>
+    </linearGradient>
+    <linearGradient id="cardGlassFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#132642" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#0A1527" stop-opacity="0.86"/>
+    </linearGradient>
+    <linearGradient id="cardStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FCFFFF" stop-opacity="0.34"/>
+      <stop offset="48%" stop-color="#60D6FF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FF86CA" stop-opacity="0.20"/>
+    </linearGradient>
+    <linearGradient id="chipStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FCFFFF" stop-opacity="0.22"/>
+      <stop offset="50%" stop-color="#60D6FF" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#FCFFFF" stop-opacity="0.16"/>
+    </linearGradient>
+
+    <!-- Authentic macOS sky desktop wallpaper gradients matching the two real screenshots -->
+    <linearGradient id="skyNightDusk" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2B467C"/>
+      <stop offset="55%" stop-color="#375793"/>
+      <stop offset="100%" stop-color="#4E6DA6"/>
+    </linearGradient>
+    <linearGradient id="skyClearDay" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2D78B8"/>
+      <stop offset="55%" stop-color="#428FD0"/>
+      <stop offset="100%" stop-color="#5AA5DF"/>
+    </linearGradient>
+
+    <!-- Stylized mini album covers -->
+    <linearGradient id="albumWarm" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF7B2E"/>
+      <stop offset="48%" stop-color="#B93B2F"/>
+      <stop offset="100%" stop-color="#2A141A"/>
+    </linearGradient>
+    <linearGradient id="albumMoody" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22444C"/>
+      <stop offset="52%" stop-color="#14262F"/>
+      <stop offset="100%" stop-color="#2A3C36"/>
+    </linearGradient>
+
+    <!-- Drop shadows (applied strictly to container shapes, never text) -->
+    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="128%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000000" flood-opacity="0.46"/>
+    </filter>
+    <filter id="islandShadow" x="-16%" y="-25%" width="132%" height="170%">
+      <feDropShadow dx="0" dy="10" stdDeviation="11" flood-color="#000000" flood-opacity="0.40"/>
+    </filter>
+
+    <clipPath id="outerClip"><rect x="0" y="0" width="1280" height="640" rx="28"/></clipPath>
+    <clipPath id="stageLeftClip"><rect x="64" y="180" width="540" height="224" rx="18"/></clipPath>
+    <clipPath id="stageRightClip"><rect x="676" y="180" width="540" height="224" rx="18"/></clipPath>
+    <clipPath id="albumWarmClip"><rect x="404" y="264" width="44" height="44" rx="11"/></clipPath>
+    <clipPath id="albumMoodyClip"><rect x="786" y="264" width="44" height="44" rx="11"/></clipPath>
+  </defs>
+
+  <!-- Outer Rounded Canvas -->
+  <g clip-path="url(#outerClip)">
+    <rect x="0" y="0" width="1280" height="640" fill="url(#bgCanvas)"/>
+    <rect x="0" y="0" width="1280" height="640" fill="url(#glowCyanLeft)"/>
+    <rect x="0" y="0" width="1280" height="640" fill="url(#glowCyanRight)"/>
+    <rect x="0" y="0" width="1280" height="640" fill="url(#glowPinkBottom)"/>
+    <rect x="0" y="0" width="1280" height="640" fill="url(#flutedRibs)"/>
+  </g>
+  <rect x="0.75" y="0.75" width="1278.5" height="638.5" rx="27.25" fill="none" stroke="url(#cardStroke)" stroke-width="1.2"/>
+
+  <!-- ==================== TOP HEADER ==================== -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Hiragino Sans GB', sans-serif">
+    <!-- Top Pill Badge -->
+    <rect x="470" y="34" width="340" height="28" rx="14" fill="#FCFFFF" fill-opacity="0.07" stroke="url(#chipStroke)" stroke-width="0.9"/>
+    <circle cx="490" cy="48" r="3.6" fill="#60D6FF"/>
+    <text x="648" y="52.5" text-anchor="middle" fill="#DDF6FF" font-size="12.5" font-weight="600" letter-spacing="0.3">macOS 27.3 原生灵动岛 · ActivityKit 双活动共存</text>
+
+    <!-- Main Headline -->
+    <text x="640" y="106" text-anchor="middle" fill="#FCFFFF" font-size="34" font-weight="800" letter-spacing="0.3">写代码听歌两不误，灵动岛双态无缝共存</text>
+
+    <!-- Subtitle -->
+    <text x="640" y="138" text-anchor="middle" fill="#FCFFFF" fill-opacity="0.68" font-size="15" font-weight="400">原生接入系统 Live Activity，与 Apple Music / 网易云音乐等媒体胶囊和平共处，主胶囊与极简圆球自由切换</text>
+  </g>
+
+  <!-- ==================== LEFT CARD: MODE 01 (NotchRelay Primary + Music Minimal) ==================== -->
+  <!-- Card glass backdrop with shadow -->
+  <rect x="46" y="164" width="576" height="392" rx="24" fill="url(#cardGlassFill)" stroke="url(#cardStroke)" stroke-width="1" filter="url(#cardShadow)"/>
+
+  <!-- Desktop Sky Wallpaper Preview Stage -->
+  <g clip-path="url(#stageLeftClip)">
+    <rect x="64" y="180" width="540" height="224" fill="url(#skyNightDusk)"/>
+    <ellipse cx="470" cy="365" rx="210" ry="70" fill="#A6C4F0" fill-opacity="0.16"/>
+    <ellipse cx="160" cy="210" rx="160" ry="50" fill="#1C315E" fill-opacity="0.30"/>
+
+    <!-- Subtle macOS Menu Bar Hint -->
+    <rect x="64" y="180" width="540" height="34" fill="#0B162C" fill-opacity="0.18"/>
+    <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', sans-serif" font-size="11.5" font-weight="600" fill="#FCFFFF" fill-opacity="0.74">
+      <text x="82" y="201">NotchRelay</text>
+      <text x="158" y="201" fill-opacity="0.48" font-weight="500">文件</text>
+      <text x="192" y="201" fill-opacity="0.48" font-weight="500">编辑</text>
+      <text x="530" y="201" text-anchor="end">Wi-Fi</text>
+      <text x="586" y="201" text-anchor="end" font-family="ui-monospace, 'SF Mono', monospace">18:17</text>
+    </g>
+
+    <!-- Callout Guide Labels inside stage -->
+    <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', sans-serif" font-size="11.5" font-weight="600">
+      <!-- Left callout -> Main Pill (centered at x=255) -->
+      <line x1="255" y1="327" x2="255" y2="352" stroke="#60D6FF" stroke-opacity="0.72" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>
+      <circle cx="255" cy="327" r="3" fill="#60D6FF"/>
+      <rect x="165" y="354" width="180" height="28" rx="14" fill="#091529" fill-opacity="0.80" stroke="#60D6FF" stroke-opacity="0.46" stroke-width="0.9"/>
+      <text x="255" y="372" text-anchor="middle" fill="#DDF6FF">NotchRelay 实时额度环</text>
+
+      <!-- Right callout -> Minimal Bubble (centered at x=426) -->
+      <line x1="426" y1="327" x2="426" y2="352" stroke="#FFB58A" stroke-opacity="0.72" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>
+      <circle cx="426" cy="327" r="3" fill="#FFB58A"/>
+      <rect x="358" y="354" width="136" height="28" rx="14" fill="#091529" fill-opacity="0.80" stroke="#FFB58A" stroke-opacity="0.44" stroke-width="0.9"/>
+      <text x="426" y="372" text-anchor="middle" fill="#FFE6D6">正在播放 · 迷你圆球</text>
+    </g>
+
+    <!-- Dynamic Island Pair (Faithful to Image #1) -->
+    <g filter="url(#islandShadow)">
+      <rect x="158" y="250" width="194" height="72" rx="36" fill="#000000"/>
+      <circle cx="426" cy="286" r="36" fill="#000000"/>
+    </g>
+
+    <!-- Crisp Foreground Inside Left Pill (outside shadow filter for razor-sharp rendering) -->
+    <g transform="translate(198, 286)">
+      <circle cx="0" cy="0" r="24" fill="#1C2026"/>
+      <circle cx="0" cy="0" r="21.8" fill="none" stroke="#FCFFFF" stroke-opacity="0.16" stroke-width="4.6"/>
+      <circle cx="0" cy="0" r="21.8" fill="none" stroke="url(#cyanRingGrad)" stroke-width="4.6" stroke-linecap="round"
+              stroke-dasharray="124 140" transform="rotate(-82)"/>
+      <!-- Crisp 4-point AGY Sparkle -->
+      <path d="M 2 -10 C 2.5 -4.2 4.2 -2.5 10 -2 C 4.2 -1.5 2.5 0.2 2 6 C 1.5 0.2 -0.2 -1.5 -6 -2 C -0.2 -2.5 1.5 -4.2 2 -10 Z" fill="#FCFFFF"/>
+      <path d="M -7 -10 C -6.8 -7.7 -6.1 -7.0 -3.8 -6.8 C -6.1 -6.6 -6.8 -5.9 -7 -3.6 C -7.2 -5.9 -7.9 -6.6 -10.2 -6.8 C -7.9 -7.0 -7.2 -7.7 -7 -10 Z" fill="#FCFFFF" fill-opacity="0.92"/>
+      <circle cx="-6" cy="5.2" r="1.4" fill="#FCFFFF" fill-opacity="0.82"/>
+    </g>
+
+    <!-- Crisp Album Cover Inside Right Minimal Bubble -->
+    <g clip-path="url(#albumWarmClip)">
+      <rect x="404" y="264" width="44" height="44" fill="url(#albumWarm)"/>
+      <circle cx="413" cy="274" r="6" fill="#FFE08A" fill-opacity="0.65"/>
+      <circle cx="424" cy="269" r="4" fill="#FFAA5A" fill-opacity="0.55"/>
+      <circle cx="439" cy="279" r="7" fill="#FF9252" fill-opacity="0.40"/>
+      <path d="M 429 275 L 429 291 A 4.2 3.2 0 1 1 426.8 288.2 L 426.8 278.5 L 420 280.2 L 420 293.5 A 4.2 3.2 0 1 1 417.8 290.7 L 417.8 277.5 Z" fill="#FCFFFF" fill-opacity="0.94"/>
+    </g>
+    <rect x="404" y="264" width="44" height="44" rx="11" fill="none" stroke="#FCFFFF" stroke-opacity="0.22" stroke-width="0.8"/>
+  </g>
+  <rect x="64" y="180" width="540" height="224" rx="18" fill="none" stroke="#FCFFFF" stroke-opacity="0.14" stroke-width="1"/>
+
+  <!-- Left Card Caption (completely outside any filter for crisp Apple typography) -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Hiragino Sans GB', sans-serif">
+    <rect x="68" y="424" width="76" height="22" rx="11" fill="#0593C6" fill-opacity="0.24" stroke="#60D6FF" stroke-opacity="0.45" stroke-width="0.8"/>
+    <text x="106" y="439" text-anchor="middle" fill="#8AE6FF" font-size="10.5" font-weight="700" letter-spacing="0.8">MODE 01</text>
+
+    <text x="156" y="441" fill="#FCFFFF" font-size="19" font-weight="700">NotchRelay 居主位 · 音乐退居圆球</text>
+
+    <text x="68" y="476" fill="#FCFFFF" fill-opacity="0.72" font-size="13.5">专注写代码时，主胶囊直接展示当前 Agent 的实时剩余额度环，</text>
+    <text x="68" y="498" fill="#FCFFFF" fill-opacity="0.72" font-size="13.5">背景音乐自动收束在右侧独立小圆球，互不遮挡、随时一眼掌握余量。</text>
+
+    <text x="68" y="534" fill="#60D6FF" fill-opacity="0.90" font-size="12" font-weight="600">点击主胶囊展开完整 5h / 7d 面板 · 悬停可预览天光长虹磨砂卡片</text>
+  </g>
+
+  <!-- ==================== RIGHT CARD: MODE 02 (Music Primary + NotchRelay Minimal) ==================== -->
+  <!-- Card glass backdrop with shadow -->
+  <rect x="658" y="164" width="576" height="392" rx="24" fill="url(#cardGlassFill)" stroke="url(#cardStroke)" stroke-width="1" filter="url(#cardShadow)"/>
+
+  <!-- Desktop Sky Wallpaper Preview Stage -->
+  <g clip-path="url(#stageRightClip)">
+    <rect x="676" y="180" width="540" height="224" fill="url(#skyClearDay)"/>
+    <ellipse cx="1090" cy="365" rx="220" ry="74" fill="#C4E6FF" fill-opacity="0.22"/>
+    <ellipse cx="770" cy="215" rx="170" ry="52" fill="#1D5D9B" fill-opacity="0.24"/>
+
+    <!-- Subtle macOS Menu Bar Hint -->
+    <rect x="676" y="180" width="540" height="34" fill="#0B1F3A" fill-opacity="0.14"/>
+    <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', sans-serif" font-size="11.5" font-weight="600" fill="#FCFFFF" fill-opacity="0.78">
+      <text x="694" y="201">Music</text>
+      <text x="742" y="201" fill-opacity="0.52" font-weight="500">控制</text>
+      <text x="776" y="201" fill-opacity="0.52" font-weight="500">播放列表</text>
+      <text x="1142" y="201" text-anchor="end">Wi-Fi</text>
+      <text x="1198" y="201" text-anchor="end" font-family="ui-monospace, 'SF Mono', monospace">18:17</text>
+    </g>
+
+    <!-- Callout Guide Labels inside stage (clean 24px separation, zero overlap) -->
+    <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', sans-serif" font-size="11.5" font-weight="600">
+      <!-- Left callout -> Music Main Pill (centered at x=855) -->
+      <line x1="855" y1="327" x2="855" y2="352" stroke="#D2EEFF" stroke-opacity="0.76" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>
+      <circle cx="855" cy="327" r="3" fill="#D2EEFF"/>
+      <rect x="777" y="354" width="156" height="28" rx="14" fill="#091529" fill-opacity="0.80" stroke="#D2EEFF" stroke-opacity="0.44" stroke-width="0.9"/>
+      <text x="855" y="372" text-anchor="middle" fill="#EAF7FF">音乐 / 媒体主胶囊</text>
+
+      <!-- Right callout -> NotchRelay Minimal Bubble (centered at x=1036) -->
+      <line x1="1036" y1="327" x2="1036" y2="352" stroke="#60D6FF" stroke-opacity="0.82" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>
+      <circle cx="1036" cy="327" r="3" fill="#60D6FF"/>
+      <rect x="954" y="354" width="164" height="28" rx="14" fill="#091529" fill-opacity="0.80" stroke="#60D6FF" stroke-opacity="0.52" stroke-width="0.9"/>
+      <text x="1036" y="372" text-anchor="middle" fill="#DDF6FF">NotchRelay 极简圆球</text>
+    </g>
+
+    <!-- Dynamic Island Pair (Faithful to Image #2) -->
+    <g filter="url(#islandShadow)">
+      <rect x="764" y="250" width="194" height="72" rx="36" fill="#000000"/>
+      <circle cx="1036" cy="286" r="36" fill="#000000"/>
+    </g>
+
+    <!-- Crisp Mini Album Cover hugging left ear of music main pill -->
+    <g clip-path="url(#albumMoodyClip)">
+      <rect x="786" y="264" width="44" height="44" fill="url(#albumMoody)"/>
+      <circle cx="808" cy="276" r="14" fill="#70B4AA" fill-opacity="0.22"/>
+      <path d="M 794 308 L 808 286 L 822 308 Z" fill="#0A1419" fill-opacity="0.72"/>
+      <rect x="798" y="276" width="20" height="2.4" rx="1.2" fill="#E6F4F1" fill-opacity="0.74"/>
+      <rect x="802" y="282" width="12" height="1.8" rx="0.9" fill="#E6F4F1" fill-opacity="0.48"/>
+    </g>
+    <rect x="786" y="264" width="44" height="44" rx="11" fill="none" stroke="#FCFFFF" stroke-opacity="0.18" stroke-width="0.8"/>
+
+    <!-- Subtle waveform bars on trailing ear of music pill -->
+    <g fill="#7AE0FF" fill-opacity="0.78">
+      <rect x="914" y="282" width="2.6" height="8" rx="1.3"/>
+      <rect x="919.5" y="276" width="2.6" height="20" rx="1.3"/>
+      <rect x="925" y="280" width="2.6" height="12" rx="1.3"/>
+      <rect x="930.5" y="278" width="2.6" height="16" rx="1.3"/>
+    </g>
+
+    <!-- Crisp NotchRelay Ring Inside Detached Right Minimal Bubble -->
+    <g transform="translate(1036, 286)">
+      <circle cx="0" cy="0" r="24" fill="#1C2026"/>
+      <circle cx="0" cy="0" r="21.8" fill="none" stroke="#FCFFFF" stroke-opacity="0.16" stroke-width="4.6"/>
+      <circle cx="0" cy="0" r="21.8" fill="none" stroke="url(#cyanRingGrad)" stroke-width="4.6" stroke-linecap="round"
+              stroke-dasharray="116 140" transform="rotate(-78)"/>
+      <!-- Crisp 4-point AGY Sparkle -->
+      <path d="M 2 -10 C 2.5 -4.2 4.2 -2.5 10 -2 C 4.2 -1.5 2.5 0.2 2 6 C 1.5 0.2 -0.2 -1.5 -6 -2 C -0.2 -2.5 1.5 -4.2 2 -10 Z" fill="#FCFFFF"/>
+      <path d="M -7 -10 C -6.8 -7.7 -6.1 -7.0 -3.8 -6.8 C -6.1 -6.6 -6.8 -5.9 -7 -3.6 C -7.2 -5.9 -7.9 -6.6 -10.2 -6.8 C -7.9 -7.0 -7.2 -7.7 -7 -10 Z" fill="#FCFFFF" fill-opacity="0.92"/>
+      <circle cx="-6" cy="5.2" r="1.4" fill="#FCFFFF" fill-opacity="0.82"/>
+    </g>
+  </g>
+  <rect x="676" y="180" width="540" height="224" rx="18" fill="none" stroke="#FCFFFF" stroke-opacity="0.14" stroke-width="1"/>
+
+  <!-- Right Card Caption (completely outside any filter) -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Hiragino Sans GB', sans-serif">
+    <rect x="680" y="424" width="76" height="22" rx="11" fill="#D83995" fill-opacity="0.24" stroke="#FF86CA" stroke-opacity="0.45" stroke-width="0.8"/>
+    <text x="718" y="439" text-anchor="middle" fill="#FFB3DE" font-size="10.5" font-weight="700" letter-spacing="0.8">MODE 02</text>
+
+    <text x="768" y="441" fill="#FCFFFF" font-size="19" font-weight="700">音乐居主位 · NotchRelay 退居圆球</text>
+
+    <text x="680" y="476" fill="#FCFFFF" fill-opacity="0.72" font-size="13.5">当网易云音乐、Apple Music 或系统计时器占据主灵动岛时，</text>
+    <text x="680" y="498" fill="#FCFFFF" fill-opacity="0.72" font-size="13.5">NotchRelay 自动收敛为右侧迷你进度环圆球，不抢焦点、不断线。</text>
+
+    <text x="680" y="534" fill="#FF9ED6" fill-opacity="0.92" font-size="12" font-weight="600">支持固定想展示的订阅（AGY / Codex / Claude），余量 ≤15% 自动亮粉警示</text>
+  </g>
+
+  <!-- ==================== BOTTOM FEATURE STRIP ==================== -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', sans-serif" font-size="12.5" font-weight="500">
+    <!-- Pill 1 -->
+    <rect x="132" y="580" width="320" height="34" rx="17" fill="#FCFFFF" fill-opacity="0.06" stroke="url(#chipStroke)" stroke-width="0.85"/>
+    <circle cx="154" cy="597" r="3.4" fill="#60D6FF"/>
+    <text x="298" y="601.5" text-anchor="middle" fill="#FCFFFF" fill-opacity="0.86">系统级 ActivityKit 调度 · 不遮挡菜单栏</text>
+
+    <!-- Pill 2 -->
+    <rect x="470" y="580" width="340" height="34" rx="17" fill="#FCFFFF" fill-opacity="0.06" stroke="url(#chipStroke)" stroke-width="0.85"/>
+    <circle cx="492" cy="597" r="3.4" fill="#FF86CA"/>
+    <text x="646" y="601.5" text-anchor="middle" fill="#FCFFFF" fill-opacity="0.86">兼容 Apple Music / 网易云音乐 / 计时器并行</text>
+
+    <!-- Pill 3 -->
+    <rect x="828" y="580" width="320" height="34" rx="17" fill="#FCFFFF" fill-opacity="0.06" stroke="url(#chipStroke)" stroke-width="0.85"/>
+    <circle cx="850" cy="597" r="3.4" fill="#3BE2A4"/>
+    <text x="994" y="601.5" text-anchor="middle" fill="#FCFFFF" fill-opacity="0.86">退出 App 自动彻底清理，绝无残留</text>
+  </g>
+</svg>
