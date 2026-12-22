@@ -79,7 +79,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.macos == 'true'
     name: macOS SwiftUI App (build)
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
       - name: Swift build (arm64)
