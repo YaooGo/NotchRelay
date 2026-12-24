@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <sub>macOS 12+ · Apple Silicon &amp; Intel · 约 7.7 MB · 100% 本地运行、零遥测、不存 API Key · <a href="README.md">English README</a></sub>
+  <sub>macOS 12+ · Apple Silicon · 约 7.8 MB · 100% 本地运行、零遥测、不存 API Key · <a href="README.md">English README</a></sub>
 </p>
 
 <!-- <p align="center"><img src="docs/assets/demo.gif" alt="NotchRelay demo" width="100%" /></p> -->
@@ -38,7 +38,7 @@
 
 ## 1 分钟装好
 
-1. **下载 DMG 并拖进 Applications** — 前往 [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest) 按芯片选择安装包（Apple Silicon macOS 12+ 选 `macos-arm64.dmg`，Intel Mac macOS 12+ 选 `macos-x86_64.dmg`，Apple Silicon macOS 27.3+ 原生灵动岛选 `macos-arm64-island.dmg`），把 **NotchRelay.app** 拖入 **Applications（应用程序）**。
+1. **下载 DMG 并拖进 Applications** — 前往 [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest) 选择 Apple Silicon 安装包（macOS 12+ 选 `macos-arm64.dmg`，macOS 27.3+ 原生灵动岛选 `macos-arm64-island.dmg`），把 **NotchRelay.app** 拖入 **Applications（应用程序）**。
 2. **首次启动解除隔离属性（执行一次即可）** — 开源版采用 ad-hoc 签名而未购买 Apple 开发者证书公证，macOS 首次打开会拦截提示，在终端执行一次即可放行：
    ```bash
    xattr -cr /Applications/NotchRelay.app
@@ -112,7 +112,7 @@
 
 ### 1. 安装 macOS 客户端（推荐：下载 `.dmg`）
 
-1. 前往 [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest) 按芯片下载安装包：Apple Silicon（macOS 12+）选 `NotchRelay-v*-macos-arm64.dmg`，Intel 芯片（macOS 12+）选 `NotchRelay-v*-macos-x86_64.dmg`，Apple Silicon 且为 macOS 27.3+ 原生灵动岛选 `NotchRelay-v*-macos-arm64-island.dmg`。
+1. 前往 [GitHub Releases](https://github.com/YaooGo/NotchRelay/releases/latest) 下载 Apple Silicon 安装包：macOS 12+ 选 `NotchRelay-v*-macos-arm64.dmg`，macOS 27.3+ 原生灵动岛选 `NotchRelay-v*-macos-arm64-island.dmg`。
 2. 双击打开 `.dmg`，将 **NotchRelay.app** 拖入 **Applications（应用程序）**；
 3. 开源版采用 Ad-hoc 签名，首次打开若提示「无法验证开发者」，执行一次即可：
    ```bash
@@ -150,9 +150,7 @@ make build-core
 ```bash
 ./scripts/dev.sh all   # 完整校验：Go vet + test -race + CLI 冒烟 + Release .app（含 27.3 灵动岛扩展）
 ./scripts/dev.sh app   # 极速增量编译并拉起 NotchRelay.app
-make dmg               # 打包 dist/NotchRelay-v*-macos-arm64.dmg（默认本机架构）
-make dmg-intel         # 打包 dist/NotchRelay-v*-macos-x86_64.dmg（Intel macOS 12+）
-make dmg-universal     # 打包 dist/NotchRelay-v*-macos-universal.dmg（arm64 + x86_64 通用版）
+make dmg               # 打包 dist/NotchRelay-v*-macos-arm64.dmg（Apple Silicon）
 ```
 
 ---

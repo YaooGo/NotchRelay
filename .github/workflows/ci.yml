@@ -85,6 +85,3 @@ jobs:
       - name: Swift build (arm64)
         working-directory: macos
         run: swift build -c release --arch arm64
-      - name: Swift build (x86_64)
-        working-directory: macos
-        run: swift build -c release --arch x86_64

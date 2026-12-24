@@ -15,22 +15,8 @@ test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$version"
 expected_minos="$(plutil -extract LSMinimumSystemVersion raw "$plist")"
 actual_minos="$(xcrun vtool -show-build "$app/Contents/MacOS/NotchRelay" | awk '/minos/{print $2}' | sort -u)"
 test "$actual_minos" = "$expected_minos"
-case "$dmg" in
-  *-macos-universal.dmg)
-    lipo "$app/Contents/MacOS/NotchRelay" -verify_arch arm64
-    lipo "$app/Contents/MacOS/NotchRelay" -verify_arch x86_64
-    lipo "$app/Contents/Resources/notchrelay" -verify_arch arm64
-    lipo "$app/Contents/Resources/notchrelay" -verify_arch x86_64
-    ;;
-  *-macos-x86_64.dmg)
-    lipo "$app/Contents/MacOS/NotchRelay" -verify_arch x86_64
-    lipo "$app/Contents/Resources/notchrelay" -verify_arch x86_64
-    ;;
-  *)
-    lipo "$app/Contents/MacOS/NotchRelay" -verify_arch arm64
-    lipo "$app/Contents/Resources/notchrelay" -verify_arch arm64
-    ;;
-esac
+lipo "$app/Contents/MacOS/NotchRelay" -verify_arch arm64
+lipo "$app/Contents/Resources/notchrelay" -verify_arch arm64
 extension="$app/Contents/PlugIns/NotchRelayLiveExtension.appex"
 if [[ "$dmg" != *-island.dmg ]]; then
   test ! -d "$extension"
