@@ -1,4 +1,4 @@
-.PHONY: help dev dev-demo verify build-core test-core build-macos app dmg dmg-intel dmg-universal run-app clean
+.PHONY: help dev dev-demo verify build-core test-core build-macos app dmg run-app clean
 
 help:
 	@echo "NotchRelay build targets:"
@@ -10,8 +10,6 @@ help:
 	@echo "  make build-macos   Build macOS SwiftUI Notch app binary"
 	@echo "  make app           Build and package dist/NotchRelay.app (with embedded CLI)"
 	@echo "  make dmg           Build drag-to-Applications macOS installer (.dmg)"
-	@echo "  make dmg-intel     Build Intel (x86_64, macOS 12+) macOS installer (.dmg)"
-	@echo "  make dmg-universal Build Universal (arm64 + x86_64, macOS 12+) installer (.dmg)"
 	@echo "  make run-app       Build and open dist/NotchRelay.app"
 	@echo "  make clean         Remove build artifacts"
 
@@ -39,12 +37,6 @@ app:
 
 dmg:
 	./scripts/build-dmg.sh
-
-dmg-intel:
-	NOTCHRELAY_ARCH=x86_64 ./scripts/build-dmg.sh
-
-dmg-universal:
-	NOTCHRELAY_ARCH=universal ./scripts/build-dmg.sh
 
 run-app: app
 	open dist/NotchRelay.app
