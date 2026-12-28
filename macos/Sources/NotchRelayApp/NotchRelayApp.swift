@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let connectionsController = ConnectionsWindowController()
     private let handoffStudioController = HandoffStudioController()
     private let screenshotManager = ScreenshotManager()
+    private let sleepManager = ClosedDisplaySleepManager()
     private var statusItem: NSStatusItem?
     private var statusMenu: NSMenu?
     private var tuckMenuItem: NSMenuItem?
@@ -31,6 +32,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var screenshotSoundMenuItem: NSMenuItem?
     private var screenshotPreviewMenuItem: NSMenuItem?
     private var screenshotNoShadowMenuItem: NSMenuItem?
+    private var sleepToggleMenuItem: NSMenuItem?
+    private var sleepDurationMenuItems: [SleepKeepAwakeDuration: NSMenuItem] = [:]
+    private var sleepHelperMenuItem: NSMenuItem?
+    private var sleepBatteryGuardMenuItems: [LowBatteryGuardThreshold: NSMenuItem] = [:]
+    private var sleepRestoreOnUnplugMenuItem: NSMenuItem?
+    private var sleepPreventDisplayMenuItem: NSMenuItem?
+    private var sleepRestoreOnQuitMenuItem: NSMenuItem?
     private var layoutMenuItems: [HUDLayoutMode: NSMenuItem] = [:]
     private var skyMenuItems: [CircadianPreset: NSMenuItem] = [:]
     private var islandAutoMenuItem: NSMenuItem?
@@ -55,6 +63,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         bridge.onOpenScreenshotSettings = { [weak self] in
             self?.screenshotManager.openShortcutSettings()
         }
+        bridge.onToggleClosedDisplaySleep = { [weak self] in
+            self?.sleepManager.toggle()
+        }
+        bridge.onOpenClosedDisplaySettings = { [weak self] in
+            guard let self else { return }
+            if self.notchController.layoutMode == .dynamicIsland && self.notchController.isExpanded {
+                self.notchController.collapse()
+            }
+            self.sleepManager.openSettings()
+        }
+        bridge.onSetClosedDisplayDuration = { [weak self] duration in
+            self?.sleepManager.setSessionDuration(duration)
+        }
         screenshotManager.onToast = { [weak self] message in
             self?.bridge.showToast(message)
         }
@@ -64,6 +85,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.syncScreenshotMenuShortcut()
         }
         screenshotManager.start()
+        sleepManager.onToast = { [weak self] message in
+            self?.bridge.showToast(message)
+        }
+        sleepManager.onStateChanged = { [weak self] in
+            self?.syncClosedDisplayStateToBridge()
+        }
+        sleepManager.start()
+        syncClosedDisplayStateToBridge()
         connectionsController.onPreviewHUD = { [weak self] in
             guard let self else { return }
             if self.notchController.isTuckedInMenuBar {
@@ -110,6 +139,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard sleepManager.handleApplicationShouldTerminate() else {
+            return .terminateCancel
+        }
         guard NativeDynamicIslandBridge.shared.hasActiveActivity else {
             return .terminateNow
         }
@@ -125,6 +157,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        sleepManager.shutdownSyncIfPossible()
         screenshotManager.shutdown()
         bridge.cancelLogin(silent: true)
         NativeDynamicIslandBridge.shared.end()
@@ -316,6 +349,79 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
+        // Closed-Display Keep-Awake (Allow closed-display sleep = Off)
+        let sleepToggleItem = addLocalized(.menuSleepKeepAwake, action: #selector(toggleClosedDisplaySleepAction), keyEquivalent: "w")
+        self.sleepToggleMenuItem = sleepToggleItem
+
+        let sleepOptionsRoot = addLocalized(.menuSleepOptions, action: nil)
+        let sleepOptionsSubmenu = NSMenu(title: i18n.t(.menuSleepOptions))
+
+        let sleepSettingsItem = NSMenuItem(title: i18n.t(.menuSleepSettings), action: #selector(openClosedDisplaySettingsAction), keyEquivalent: "")
+        sleepSettingsItem.target = self
+        sleepOptionsSubmenu.addItem(sleepSettingsItem)
+        localizedMenuItems.append((.menuSleepSettings, sleepSettingsItem))
+
+        // Session Duration Submenu
+        let sleepDurationRoot = NSMenuItem(title: i18n.t(.menuSleepDuration), action: nil, keyEquivalent: "")
+        localizedMenuItems.append((.menuSleepDuration, sleepDurationRoot))
+        let sleepDurationSubmenu = NSMenu(title: i18n.t(.menuSleepDuration))
+        sleepDurationMenuItems.removeAll()
+        for dur in SleepKeepAwakeDuration.allCases {
+            let dItem = NSMenuItem(title: dur.title, action: #selector(selectSleepDurationAction(_:)), keyEquivalent: "")
+            dItem.target = self
+            dItem.representedObject = dur.rawValue
+            sleepDurationSubmenu.addItem(dItem)
+            sleepDurationMenuItems[dur] = dItem
+        }
+        sleepDurationRoot.submenu = sleepDurationSubmenu
+        sleepOptionsSubmenu.addItem(sleepDurationRoot)
+
+        sleepOptionsSubmenu.addItem(.separator())
+
+        let helperItem = NSMenuItem(title: i18n.t(.menuSleepHelperInstall), action: #selector(toggleSleepHelperAction), keyEquivalent: "")
+        helperItem.target = self
+        sleepOptionsSubmenu.addItem(helperItem)
+        self.sleepHelperMenuItem = helperItem
+
+        // Low-Battery Guard Submenu
+        let batteryGuardRoot = NSMenuItem(title: i18n.t(.menuSleepBatteryGuard), action: nil, keyEquivalent: "")
+        localizedMenuItems.append((.menuSleepBatteryGuard, batteryGuardRoot))
+        let batteryGuardSubmenu = NSMenu(title: i18n.t(.menuSleepBatteryGuard))
+        sleepBatteryGuardMenuItems.removeAll()
+        for threshold in LowBatteryGuardThreshold.allCases {
+            let bItem = NSMenuItem(title: threshold.title, action: #selector(selectSleepBatteryGuardAction(_:)), keyEquivalent: "")
+            bItem.target = self
+            bItem.representedObject = threshold.rawValue
+            batteryGuardSubmenu.addItem(bItem)
+            sleepBatteryGuardMenuItems[threshold] = bItem
+        }
+        batteryGuardRoot.submenu = batteryGuardSubmenu
+        sleepOptionsSubmenu.addItem(batteryGuardRoot)
+
+        sleepOptionsSubmenu.addItem(.separator())
+
+        let unplugItem = NSMenuItem(title: i18n.t(.sleepRestoreOnUnplugLabel), action: #selector(toggleSleepRestoreOnUnplugAction), keyEquivalent: "")
+        unplugItem.target = self
+        sleepOptionsSubmenu.addItem(unplugItem)
+        self.sleepRestoreOnUnplugMenuItem = unplugItem
+        localizedMenuItems.append((.sleepRestoreOnUnplugLabel, unplugItem))
+
+        let displaySleepItem = NSMenuItem(title: i18n.t(.sleepPreventDisplaySleepLabel), action: #selector(toggleSleepPreventDisplayAction), keyEquivalent: "")
+        displaySleepItem.target = self
+        sleepOptionsSubmenu.addItem(displaySleepItem)
+        self.sleepPreventDisplayMenuItem = displaySleepItem
+        localizedMenuItems.append((.sleepPreventDisplaySleepLabel, displaySleepItem))
+
+        let restoreQuitItem = NSMenuItem(title: i18n.t(.sleepRestoreOnQuitLabel), action: #selector(toggleSleepRestoreOnQuitAction), keyEquivalent: "")
+        restoreQuitItem.target = self
+        sleepOptionsSubmenu.addItem(restoreQuitItem)
+        self.sleepRestoreOnQuitMenuItem = restoreQuitItem
+        localizedMenuItems.append((.sleepRestoreOnQuitLabel, restoreQuitItem))
+
+        sleepOptionsRoot.submenu = sleepOptionsSubmenu
+
+        menu.addItem(.separator())
+
         _ = addLocalized(.menuQuit, action: #selector(quitAction), keyEquivalent: "q")
 
         self.statusMenu = menu
@@ -397,7 +503,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 guard let self else { return }
+                self.sleepManager.syncFromSystem(announceExternalChange: false)
                 Task { await self.bridge.refresh(forceRefresh: true) }
+            }
+            .store(in: &cancellables)
+
+        sleepManager.$isActive
+            .combineLatest(sleepManager.$isBusy, sleepManager.$remainingSeconds, sleepManager.$powerSnapshot)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _, _, _, _ in
+                self?.syncClosedDisplayStateToBridge()
             }
             .store(in: &cancellables)
 
@@ -442,7 +557,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Custom template menu bar icon matching NotchRelay's Liquid Glass orb + 3-bar pulse brand mark.
-    private static func makeMenuBarIcon() -> NSImage {
+    /// Draws a crisp status indicator dot in the top-right corner while Closed-Display Awake is active.
+    private static func makeMenuBarIcon(closedDisplayAwake: Bool = false) -> NSImage {
         let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
             NSColor.black.setStroke()
             NSColor.black.setFill()
@@ -465,23 +581,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let barRect = NSRect(x: b.x, y: midY - b.h / 2.0, width: barW, height: b.h)
                 NSBezierPath(roundedRect: barRect, xRadius: barW / 2.0, yRadius: barW / 2.0).fill()
             }
+
+            if closedDisplayAwake {
+                let dotRect = NSRect(x: rect.maxX - 4.4, y: rect.maxY - 4.4, width: 3.8, height: 3.8)
+                NSBezierPath(ovalIn: dotRect).fill()
+            }
             return true
         }
         img.isTemplate = true
-        img.accessibilityDescription = "NotchRelay"
+        img.accessibilityDescription = closedDisplayAwake ? "NotchRelay (Closed-Display Awake Active)" : "NotchRelay"
         return img
+    }
+
+    private func syncClosedDisplayStateToBridge() {
+        bridge.isClosedDisplayAwake = sleepManager.isActive
+        bridge.isClosedDisplayBusy = sleepManager.isBusy
+        bridge.closedDisplayRemainingLabel = sleepManager.formattedRemainingTime
+        bridge.closedDisplayBatteryPercent = sleepManager.powerSnapshot.hasBattery ? sleepManager.powerSnapshot.batteryPercent : nil
+        bridge.closedDisplayOnAC = sleepManager.powerSnapshot.isOnACPower
+        updateStatusItem(bridge.report)
     }
 
     /// When tucked, the status item shows a compact quota summary for every available
     /// subscription (e.g. "AGY 32% · Codex 66%"); otherwise it stays icon-only.
     private func updateStatusItem(_ report: UsageReport?) {
         guard let button = statusItem?.button else { return }
-        button.image = Self.makeMenuBarIcon()
+        button.image = Self.makeMenuBarIcon(closedDisplayAwake: sleepManager.isActive)
         button.imagePosition = .imageLeading
+
+        let awakeNote = sleepManager.isActive
+            ? (sleepManager.formattedRemainingTime.map { " · Closed-Display Awake ON (\($0) left)" } ?? " · Closed-Display Awake ON")
+            : ""
 
         guard notchController.isTuckedInMenuBar else {
             button.title = ""
-            button.toolTip = "NotchRelay — click to expand HUD, right-click for layouts & menu"
+            button.toolTip = "NotchRelay — click to expand HUD, right-click for layouts & menu\(awakeNote)"
             return
         }
 
@@ -493,7 +627,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         button.title = parts.isEmpty ? "NotchRelay" : parts.joined(separator: " · ")
         button.font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
-        button.toolTip = "NotchRelay is tucked in the menu bar — click to open HUD, right-click for menu"
+        button.toolTip = "NotchRelay is tucked in the menu bar — click to open HUD, right-click for menu\(awakeNote)"
     }
 
     @objc private func statusItemClicked(_ sender: Any?) {
@@ -548,6 +682,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         screenshotSoundMenuItem?.state = screenshotManager.playSound ? .on : .off
         screenshotPreviewMenuItem?.state = screenshotManager.showFloatingPreview ? .on : .off
         screenshotNoShadowMenuItem?.state = screenshotManager.omitWindowShadow ? .on : .off
+
+        sleepManager.syncFromSystem(announceExternalChange: false)
+        if let sleepItem = sleepToggleMenuItem {
+            let base = i18n.t(.menuSleepKeepAwake)
+            if sleepManager.isActive, let rem = sleepManager.formattedRemainingTime {
+                sleepItem.title = "\(base) (\(rem))"
+            } else {
+                sleepItem.title = base
+            }
+            sleepItem.state = sleepManager.isActive ? .on : .off
+        }
+        let selectedDuration = sleepManager.isActive ? sleepManager.activeDuration : sleepManager.defaultDuration
+        for (dur, dItem) in sleepDurationMenuItems {
+            dItem.title = dur.title
+            dItem.state = (selectedDuration == dur) ? .on : .off
+        }
+        if let helperItem = sleepHelperMenuItem {
+            helperItem.title = sleepManager.hasPasswordlessHelper
+                ? i18n.t(.menuSleepHelperRemove)
+                : i18n.t(.menuSleepHelperInstall)
+            helperItem.state = sleepManager.hasPasswordlessHelper ? .on : .off
+        }
+        for (threshold, bItem) in sleepBatteryGuardMenuItems {
+            bItem.title = threshold.title
+            bItem.state = (sleepManager.lowBatteryGuard == threshold) ? .on : .off
+        }
+        sleepRestoreOnUnplugMenuItem?.state = sleepManager.restoreOnACUnplug ? .on : .off
+        sleepPreventDisplayMenuItem?.state = sleepManager.preventDisplaySleepWhenOpen ? .on : .off
+        sleepRestoreOnQuitMenuItem?.state = sleepManager.restoreOnQuit ? .on : .off
         for (mode, item) in layoutMenuItems {
             item.state = (notchController.layoutMode == mode) ? .on : .off
         }
@@ -716,6 +879,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleScreenshotNoShadowAction() {
         screenshotManager.omitWindowShadow.toggle()
+    }
+
+    @objc private func toggleClosedDisplaySleepAction() {
+        sleepManager.toggle()
+    }
+
+    @objc private func openClosedDisplaySettingsAction() {
+        sleepManager.openSettings()
+    }
+
+    @objc private func selectSleepDurationAction(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? Int,
+              let duration = SleepKeepAwakeDuration(rawValue: raw) else { return }
+        sleepManager.setSessionDuration(duration)
+    }
+
+    @objc private func toggleSleepHelperAction() {
+        Task {
+            if sleepManager.hasPasswordlessHelper {
+                await sleepManager.removePasswordlessHelper()
+            } else {
+                await sleepManager.installPasswordlessHelper()
+            }
+        }
+    }
+
+    @objc private func selectSleepBatteryGuardAction(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? Int,
+              let threshold = LowBatteryGuardThreshold(rawValue: raw) else { return }
+        sleepManager.lowBatteryGuard = threshold
+    }
+
+    @objc private func toggleSleepRestoreOnUnplugAction() {
+        sleepManager.restoreOnACUnplug.toggle()
+    }
+
+    @objc private func toggleSleepPreventDisplayAction() {
+        sleepManager.preventDisplaySleepWhenOpen.toggle()
+    }
+
+    @objc private func toggleSleepRestoreOnQuitAction() {
+        sleepManager.restoreOnQuit.toggle()
     }
 
     @objc private func quitAction() {

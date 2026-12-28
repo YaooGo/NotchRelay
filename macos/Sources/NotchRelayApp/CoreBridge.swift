@@ -21,6 +21,11 @@ final class CoreBridge: ObservableObject {
     @Published var lastError: String?
     @Published var toastMessage: String?
     @Published var screenshotShortcutLabel: String? = "⌥A"
+    @Published var isClosedDisplayAwake: Bool = false
+    @Published var isClosedDisplayBusy: Bool = false
+    @Published var closedDisplayRemainingLabel: String? = nil
+    @Published var closedDisplayBatteryPercent: Int? = nil
+    @Published var closedDisplayOnAC: Bool = true
     @Published var demoMode: Bool = ProcessInfo.processInfo.environment["NOTCHRELAY_DEMO"] == "1" {
         didSet {
             Task { await refresh() }
@@ -115,6 +120,9 @@ final class CoreBridge: ObservableObject {
     var onOpenHandoffStudio: ((AgentKind?, AgentKind?) -> Void)?
     var onTriggerScreenshot: (() -> Void)?
     var onOpenScreenshotSettings: (() -> Void)?
+    var onToggleClosedDisplaySleep: (() -> Void)?
+    var onOpenClosedDisplaySettings: (() -> Void)?
+    var onSetClosedDisplayDuration: ((SleepKeepAwakeDuration) -> Void)?
 
     /// Suggests a 1-click relay when any active agent's 5h remaining quota drops to <= 15%
     /// while another connected agent has >= 30% remaining.
