@@ -76,6 +76,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         bridge.onSetClosedDisplayDuration = { [weak self] duration in
             self?.sleepManager.setSessionDuration(duration)
         }
+        bridge.onLockScreenAndKeepAwake = { [weak self] in
+            self?.sleepManager.lockScreenAndKeepAwake()
+        }
         screenshotManager.onToast = { [weak self] message in
             self?.bridge.showToast(message)
         }
@@ -360,6 +363,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         sleepSettingsItem.target = self
         sleepOptionsSubmenu.addItem(sleepSettingsItem)
         localizedMenuItems.append((.menuSleepSettings, sleepSettingsItem))
+
+        let sleepLockItem = NSMenuItem(title: i18n.t(.menuSleepLockAndKeepAwake), action: #selector(lockScreenAndKeepAwakeAction), keyEquivalent: "")
+        sleepLockItem.target = self
+        sleepOptionsSubmenu.addItem(sleepLockItem)
+        localizedMenuItems.append((.menuSleepLockAndKeepAwake, sleepLockItem))
 
         // Session Duration Submenu
         let sleepDurationRoot = NSMenuItem(title: i18n.t(.menuSleepDuration), action: nil, keyEquivalent: "")
@@ -887,6 +895,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openClosedDisplaySettingsAction() {
         sleepManager.openSettings()
+    }
+
+    @objc private func lockScreenAndKeepAwakeAction() {
+        sleepManager.lockScreenAndKeepAwake()
     }
 
     @objc private func selectSleepDurationAction(_ sender: NSMenuItem) {

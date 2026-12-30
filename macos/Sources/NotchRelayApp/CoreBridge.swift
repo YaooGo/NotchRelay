@@ -123,6 +123,7 @@ final class CoreBridge: ObservableObject {
     var onToggleClosedDisplaySleep: (() -> Void)?
     var onOpenClosedDisplaySettings: (() -> Void)?
     var onSetClosedDisplayDuration: ((SleepKeepAwakeDuration) -> Void)?
+    var onLockScreenAndKeepAwake: (() -> Void)?
 
     /// Suggests a 1-click relay when any active agent's 5h remaining quota drops to <= 15%
     /// while another connected agent has >= 30% remaining.

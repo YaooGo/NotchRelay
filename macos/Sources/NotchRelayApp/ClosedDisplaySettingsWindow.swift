@@ -29,7 +29,7 @@ final class ClosedDisplaySettingsWindowController: NSObject, NSWindowDelegate {
         hosting.layer?.backgroundColor = NSColor.clear.cgColor
 
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 452, height: 552),
+            contentRect: NSRect(x: 0, y: 0, width: 452, height: 604),
             styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -77,12 +77,13 @@ private struct ClosedDisplaySettingsView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 13) {
+        VStack(alignment: .leading, spacing: 12) {
             headerSection
             mainToggleCard
             durationSection
             helperSection
             safetySection
+            lockSafeNoticeStrip
             thermalNoticeStrip
         }
         .padding(18)
@@ -147,85 +148,116 @@ private struct ClosedDisplaySettingsView: View {
     // MARK: - Hero Toggle Card
 
     private var mainToggleCard: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 8) {
                 Text(i18n.t(.sleepHeroLabel))
                     .font(.system(size: 12.5, weight: .bold, design: .rounded))
                     .foregroundStyle(ThemePalette.primaryText(colorScheme))
+                    .lineLimit(1)
+
+                Spacer(minLength: 4)
+
+                if manager.powerSnapshot.hasBattery {
+                    HStack(spacing: 3) {
+                        Image(systemName: manager.powerSnapshot.isOnACPower ? "bolt.fill" : "battery.75")
+                            .font(.system(size: 9.5, weight: .semibold))
+                        Text("\(manager.powerSnapshot.batteryPercent)%")
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    }
+                    .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(ThemePalette.chipFill(colorScheme), in: Capsule())
+                }
+            }
+
+            HStack(spacing: 8) {
+                if manager.isActive {
+                    if let countdown = manager.formattedRemainingTime {
+                        Label(countdown, systemImage: "timer")
+                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(activeGreen)
+                    } else {
+                        Text(i18n.t(.sleepActiveIndefiniteHint))
+                            .font(.system(size: 10.2, weight: .medium))
+                            .foregroundStyle(activeGreen)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                } else {
+                    Text(i18n.t(.sleepInactiveHint))
+                        .font(.system(size: 10.2, weight: .medium))
+                        .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 6)
 
                 HStack(spacing: 6) {
                     if manager.isActive {
-                        if let countdown = manager.formattedRemainingTime {
-                            Label(countdown, systemImage: "timer")
-                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(activeGreen)
-                        } else {
-                            Text(i18n.t(.sleepActiveIndefiniteHint))
-                                .font(.system(size: 10.5, weight: .medium))
-                                .foregroundStyle(activeGreen)
+                        Button {
+                            manager.lockScreenAndKeepAwake()
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "lock.fill")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                Text(i18n.t(.sleepLockScreenBtn))
+                                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                            }
+                            .foregroundStyle(ThemePalette.skyBlue)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7.5)
+                            .background(ThemePalette.skyBlue.opacity(0.14), in: Capsule())
+                            .overlay(Capsule().strokeBorder(ThemePalette.skyBlue.opacity(0.36), lineWidth: 0.7))
+                            .contentShape(Capsule())
                         }
-                    } else {
-                        Text(i18n.t(.sleepInactiveHint))
-                            .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+                        .buttonStyle(.plain)
+                        .disabled(manager.isBusy)
+                        .help(i18n.t(.sleepLockScreenHelp))
                     }
 
-                    if manager.powerSnapshot.hasBattery {
-                        Text("·")
-                            .foregroundStyle(ThemePalette.tertiaryText(colorScheme))
-                        HStack(spacing: 3) {
-                            Image(systemName: manager.powerSnapshot.isOnACPower ? "bolt.fill" : "battery.75")
-                                .font(.system(size: 9.5, weight: .semibold))
-                            Text("\(manager.powerSnapshot.batteryPercent)%")
-                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    Button {
+                        manager.toggle()
+                    } label: {
+                        HStack(spacing: 5.5) {
+                            if manager.isBusy {
+                                ProgressView()
+                                    .controlSize(.mini)
+                            } else {
+                                Image(systemName: manager.isActive ? "stop.fill" : "play.fill")
+                                    .font(.system(size: 9.5, weight: .bold))
+                            }
+                            Text(manager.isActive ? i18n.t(.sleepTurnOffBtn) : i18n.t(.sleepTurnOnBtn))
+                                .font(.system(size: 11.2, weight: .bold, design: .rounded))
                         }
-                        .foregroundStyle(ThemePalette.secondaryText(colorScheme))
-                    }
-                }
-            }
-
-            Spacer(minLength: 6)
-
-            Button {
-                manager.toggle()
-            } label: {
-                HStack(spacing: 5.5) {
-                    if manager.isBusy {
-                        ProgressView()
-                            .controlSize(.mini)
-                    } else {
-                        Image(systemName: manager.isActive ? "stop.fill" : "play.fill")
-                            .font(.system(size: 9.5, weight: .bold))
-                    }
-                    Text(manager.isActive ? i18n.t(.sleepTurnOffBtn) : i18n.t(.sleepTurnOnBtn))
-                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                }
-                .foregroundStyle(ThemePalette.iceWhite)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(
-                    manager.isActive
-                        ? LinearGradient(
-                            colors: [ThemePalette.hotPink, ThemePalette.pinkHighlight.opacity(0.92)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
+                        .foregroundStyle(ThemePalette.iceWhite)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 7.5)
+                        .background(
+                            manager.isActive
+                                ? LinearGradient(
+                                    colors: [ThemePalette.hotPink, ThemePalette.pinkHighlight.opacity(0.92)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                                : LinearGradient(
+                                    colors: [ThemePalette.skyBlue, activeGreen],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                            in: Capsule()
                         )
-                        : LinearGradient(
-                            colors: [ThemePalette.skyBlue, activeGreen],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                    in: Capsule()
-                )
-                .shadow(
-                    color: (manager.isActive ? ThemePalette.hotPink : ThemePalette.skyBlue).opacity(0.28),
-                    radius: 7,
-                    y: 3
-                )
-                .contentShape(Capsule())
+                        .shadow(
+                            color: (manager.isActive ? ThemePalette.hotPink : ThemePalette.skyBlue).opacity(0.28),
+                            radius: 7,
+                            y: 3
+                        )
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(manager.isBusy)
+                }
+                .fixedSize()
             }
-            .buttonStyle(.plain)
-            .disabled(manager.isBusy)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
@@ -441,7 +473,29 @@ private struct ClosedDisplaySettingsView: View {
         }
     }
 
-    // MARK: - Thermal / Backpack Warning
+    // MARK: - Lock-Safe Reassurance & Thermal Notice
+
+    private var lockSafeNoticeStrip: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "lock.shield.fill")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(ThemePalette.skyBlue)
+                .padding(.top, 1)
+
+            Text(i18n.t(.sleepLockSafeNotice))
+                .font(.system(size: 9.8, weight: .medium))
+                .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ThemePalette.skyBlue.opacity(0.09), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(ThemePalette.skyBlue.opacity(0.26), lineWidth: 0.65)
+        )
+    }
 
     private var thermalNoticeStrip: some View {
         HStack(alignment: .top, spacing: 8) {

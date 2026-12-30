@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Foundation
 import IOKit
 import IOKit.ps
@@ -352,6 +353,38 @@ final class ClosedDisplaySleepManager: ObservableObject {
             lastStatusError = error.localizedDescription
             onToast?(LanguageManager.shared.fmt(.sleepFailedToastFmt, error.localizedDescription))
         }
+    }
+
+    /// Ensures Closed-Display Keep-Awake is active, then immediately locks the macOS screen
+    /// so background & network services continue running safely behind the Lock Screen.
+    func lockScreenAndKeepAwake() {
+        Task {
+            if !isActive {
+                await enable(duration: defaultDuration)
+            }
+            guard isActive else { return }
+            // Brief yield so menus/buttons finish dismissing cleanly before locking.
+            try? await Task.sleep(nanoseconds: 140_000_000)
+            Self.lockScreenNow()
+        }
+    }
+
+    private nonisolated static func lockScreenNow() {
+        typealias LockFn = @convention(c) () -> Void
+        let loginFramework = "/System/Library/PrivateFrameworks/login.framework/Versions/Current/login"
+        if let handle = dlopen(loginFramework, RTLD_LAZY) {
+            defer { dlclose(handle) }
+            if let sym = dlsym(handle, "SACLockScreenImmediate") {
+                let lockFn = unsafeBitCast(sym, to: LockFn.self)
+                lockFn()
+                return
+            }
+        }
+        // Fallback: turn display off immediately (honors system lock-after-display-sleep setting).
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
+        proc.arguments = ["displaysleepnow"]
+        try? proc.run()
     }
 
     /// Updates the session duration while already active (or activates with that duration if inactive).

@@ -55,6 +55,9 @@ struct NotchView: View {
         Button(bridge.isClosedDisplayAwake ? i18n.t(.sleepTurnOffBtn) : i18n.t(.sleepTurnOnBtn)) {
             bridge.onToggleClosedDisplaySleep?()
         }
+        Button(i18n.t(.menuSleepLockAndKeepAwake)) {
+            bridge.onLockScreenAndKeepAwake?()
+        }
         Divider()
         ForEach(SleepKeepAwakeDuration.allCases) { duration in
             Button(duration.title) {
@@ -937,6 +940,14 @@ struct NotchView: View {
                     .lineLimit(1)
             }
 
+            Text(i18n.t(.sleepBannerLockSafeHint))
+                .font(.system(size: 8.8, weight: .semibold, design: .rounded))
+                .foregroundStyle(ThemePalette.skyBlue)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(ThemePalette.skyBlue.opacity(0.14), in: Capsule())
+                .lineLimit(1)
+
             if let bat = bridge.closedDisplayBatteryPercent, !bridge.closedDisplayOnAC {
                 HStack(spacing: 2.5) {
                     Image(systemName: "battery.75")
@@ -948,6 +959,19 @@ struct NotchView: View {
             }
 
             Spacer(minLength: 4)
+
+            Button {
+                bridge.onLockScreenAndKeepAwake?()
+            } label: {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(ThemePalette.skyBlue)
+                    .frame(width: 20, height: 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(bridge.isClosedDisplayBusy)
+            .help(i18n.t(.sleepLockScreenHelp))
 
             Button {
                 bridge.onOpenClosedDisplaySettings?()
