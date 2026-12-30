@@ -32,6 +32,44 @@ struct NotchView: View {
         }
     }
 
+    private var closedDisplayHelpText: String {
+        if bridge.isClosedDisplayAwake {
+            if let rem = bridge.closedDisplayRemainingLabel {
+                return i18n.fmt(.sleepButtonHelpOnTimedFmt, rem)
+            }
+            return i18n.t(.sleepButtonHelpOn)
+        }
+        return i18n.t(.sleepButtonHelpOff)
+    }
+
+    private func triggerClosedDisplayOrSettings() {
+        if NSEvent.modifierFlags.contains(.option) {
+            bridge.onOpenClosedDisplaySettings?()
+        } else {
+            bridge.onToggleClosedDisplaySleep?()
+        }
+    }
+
+    @ViewBuilder
+    private var closedDisplayContextMenuItems: some View {
+        Button(bridge.isClosedDisplayAwake ? i18n.t(.sleepTurnOffBtn) : i18n.t(.sleepTurnOnBtn)) {
+            bridge.onToggleClosedDisplaySleep?()
+        }
+        Button(i18n.t(.menuSleepLockAndKeepAwake)) {
+            bridge.onLockScreenAndKeepAwake?()
+        }
+        Divider()
+        ForEach(SleepKeepAwakeDuration.allCases) { duration in
+            Button(duration.title) {
+                bridge.onSetClosedDisplayDuration?(duration)
+            }
+        }
+        Divider()
+        Button(i18n.t(.menuSleepSettings)) {
+            bridge.onOpenClosedDisplaySettings?()
+        }
+    }
+
     private var activeAgent: AgentKind {
         bridge.resolvedIslandAgent(from: availableAgents)
     }
@@ -291,6 +329,8 @@ struct NotchView: View {
 
                 modeQuickButtons(current: .dynamicIsland)
 
+                sleepChipButton
+
                 iconChipButton(
                     systemName: "camera.viewfinder",
                     active: false,
@@ -326,6 +366,10 @@ struct NotchView: View {
                 ) {
                     controller.collapse()
                 }
+            }
+
+            if bridge.isClosedDisplayAwake {
+                closedDisplayActiveStrip
             }
 
             sharedGaugeSection
@@ -432,6 +476,8 @@ struct NotchView: View {
 
                 modeQuickButtons(current: .horizontal)
 
+                sleepChipButton
+
                 iconChipButton(
                     systemName: "camera.viewfinder",
                     active: false,
@@ -477,6 +523,10 @@ struct NotchView: View {
                 ) {
                     controller.setLayoutMode(.dynamicIsland)
                 }
+            }
+
+            if bridge.isClosedDisplayAwake {
+                closedDisplayActiveStrip
             }
 
             sharedGaugeSection
@@ -761,7 +811,9 @@ struct NotchView: View {
                 .overlay(ThemePalette.divider(colorScheme))
                 .padding(.horizontal, 4)
 
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
+                sleepChipButton
+
                 iconChipButton(
                     systemName: "camera.viewfinder",
                     active: false,
@@ -780,14 +832,6 @@ struct NotchView: View {
                     help: "Switch to Horizontal Glass Bar"
                 ) {
                     controller.setLayoutMode(.horizontal)
-                }
-
-                iconChipButton(
-                    systemName: bridge.isRefreshing ? "arrow.triangle.2.circlepath" : "arrow.clockwise",
-                    active: false,
-                    help: "Force refresh live quotas"
-                ) {
-                    Task { await bridge.refresh(forceRefresh: true) }
                 }
 
                 iconChipButton(
@@ -843,6 +887,126 @@ struct NotchView: View {
         .padding(2)
         .background(ThemePalette.chipFill(colorScheme), in: Capsule())
         .overlay(Capsule().strokeBorder(ThemePalette.chipBorder(colorScheme), lineWidth: 0.6))
+    }
+
+    private var sleepChipButton: some View {
+        let active = bridge.isClosedDisplayAwake
+        let emerald = Color(red: 0.16, green: 0.80, blue: 0.56)
+        return Button {
+            triggerClosedDisplayOrSettings()
+        } label: {
+            Image(systemName: active ? "cup.and.saucer.fill" : "cup.and.saucer")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(active ? ThemePalette.iceWhite : ThemePalette.primaryText(colorScheme).opacity(0.80))
+                .frame(width: 23, height: 23)
+                .background(
+                    active ? emerald : ThemePalette.chipFill(colorScheme),
+                    in: Circle()
+                )
+                .overlay(
+                    Circle().strokeBorder(
+                        active ? emerald.opacity(0.75) : ThemePalette.chipBorder(colorScheme),
+                        lineWidth: 0.65
+                    )
+                )
+                .shadow(color: active ? emerald.opacity(0.40) : .clear, radius: 5, y: 1)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(bridge.isClosedDisplayBusy)
+        .help(closedDisplayHelpText)
+        .contextMenu {
+            closedDisplayContextMenuItems
+        }
+    }
+
+    private var closedDisplayActiveStrip: some View {
+        let emerald = Color(red: 0.16, green: 0.80, blue: 0.56)
+        return HStack(spacing: 7) {
+            Image(systemName: "cup.and.saucer.fill")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(emerald)
+
+            if let rem = bridge.closedDisplayRemainingLabel {
+                Text(i18n.fmt(.sleepBannerActiveTimedFmt, rem))
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(ThemePalette.primaryText(colorScheme))
+                    .lineLimit(1)
+            } else {
+                Text(i18n.t(.sleepBannerActive))
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .foregroundStyle(ThemePalette.primaryText(colorScheme))
+                    .lineLimit(1)
+            }
+
+            Text(i18n.t(.sleepBannerLockSafeHint))
+                .font(.system(size: 8.8, weight: .semibold, design: .rounded))
+                .foregroundStyle(ThemePalette.skyBlue)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(ThemePalette.skyBlue.opacity(0.14), in: Capsule())
+                .lineLimit(1)
+
+            if let bat = bridge.closedDisplayBatteryPercent, !bridge.closedDisplayOnAC {
+                HStack(spacing: 2.5) {
+                    Image(systemName: "battery.75")
+                        .font(.system(size: 9, weight: .semibold))
+                    Text("\(bat)%")
+                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                }
+                .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+            }
+
+            Spacer(minLength: 4)
+
+            Button {
+                bridge.onLockScreenAndKeepAwake?()
+            } label: {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(ThemePalette.skyBlue)
+                    .frame(width: 20, height: 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(bridge.isClosedDisplayBusy)
+            .help(i18n.t(.sleepLockScreenHelp))
+
+            Button {
+                bridge.onOpenClosedDisplaySettings?()
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(ThemePalette.secondaryText(colorScheme))
+                    .frame(width: 20, height: 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(i18n.t(.menuSleepSettings))
+
+            Button {
+                bridge.onToggleClosedDisplaySleep?()
+            } label: {
+                Text(i18n.t(.sleepBannerTurnOff))
+                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(ThemePalette.iceWhite)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2.5)
+                    .background(emerald, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(bridge.isClosedDisplayBusy)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5.5)
+        .background(emerald.opacity(0.13), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(emerald.opacity(0.36), lineWidth: 0.7)
+        )
+        .transition(.opacity.combined(with: .move(edge: .top)))
     }
 
     private func iconChipButton(

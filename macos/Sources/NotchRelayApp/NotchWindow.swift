@@ -72,6 +72,7 @@ final class NotchWindowController: ObservableObject {
     private var animToProgress: CGFloat = 0
     private var animEndWorkItem: DispatchWorkItem?
 
+    private static let islandWindowLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 2)
     private static let layoutModeKey = "notchrelay.layoutMode"
     private static let horizAnchorXKey = "notchrelay.horizAnchorX"
     private static let horizAnchorYKey = "notchrelay.horizAnchorY"
@@ -281,7 +282,7 @@ final class NotchWindowController: ObservableObject {
                 CATransaction.setDisableActions(true)
                 dropletTransition = .pullingToIsland
                 if let panel {
-                    panel.isMovableByWindowBackground = false
+                    configureMovability(for: panel)
                     applyFrame(computeDynamicIslandCanvasFrame(), animated: false)
                     panel.orderFrontRegardless()
                 }
@@ -324,7 +325,7 @@ final class NotchWindowController: ObservableObject {
                 CATransaction.setDisableActions(true)
                 dropletTransition = .droppingToHorizontal
                 if let panel {
-                    panel.isMovableByWindowBackground = false
+                    configureMovability(for: panel)
                     applyFrame(computeDynamicIslandCanvasFrame(), animated: false)
                     panel.orderFrontRegardless()
                 }
@@ -713,9 +714,13 @@ final class NotchWindowController: ObservableObject {
     }
 
     private func configureMovability(for panel: NotchPanel) {
-        let movable = (layoutMode != .dynamicIsland)
-        panel.isMovable = movable
-        panel.isMovableByWindowBackground = movable
+        let usesIslandOverlay = (layoutMode == .dynamicIsland || dropletTransition != .none)
+        panel.isMovable = !usesIslandOverlay
+        panel.isMovableByWindowBackground = !usesIslandOverlay
+        // Only Dynamic Island and its droplet transitions need statusWindow+2 (above the menu bar).
+        // Horizontal and Vertical HUD cards use `.floating` so Settings / Connections / Studio windows
+        // open on top and can freely be clicked to the front.
+        panel.level = usesIslandOverlay ? Self.islandWindowLevel : .floating
     }
 
     private func applyFrame(_ frame: NSRect, animated: Bool) {
